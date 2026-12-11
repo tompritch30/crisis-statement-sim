@@ -88,3 +88,27 @@ Consultant (step back): carry on, with a narrower claim. "S4 wins" was known bef
 | 13 | Past-experiment replay | Cut | Keep as appendix | Not about this client's case, and the model has almost certainly read the paper. |
 | 14 | Rank stability | Reported, but the winner must also lead by more than the call-to-call noise (SD of the difference between a persona's two calls, from the retest run). Gaps shown in points, not only as "wins x in 10". | Rank stability alone | With answers this consistent, a 3-point gap wins almost every resample; that's the model's consistency, not evidence. |
 | 15 | Effort | Stays low | Raise it | Set before the pilot; changing it now would be tuning. |
+
+## Clarifying the pre-registration (11 Dec, while `main` was running)
+
+Writing the analysis code turned up eight places where the pre-registration could be read two ways. Settled here before the retest, recall-constant and no-persona runs had any data, and before rewording was written. `main` was about 90% done and visible, so rules 2, 7 and 8 were settled with part of it seen; the readings below are the plain ones, not chosen for a result.
+
+| Rule | Reading used |
+|---|---|
+| 2 | Ranking and rank stability use personas with all four S1-S4 answers (a joint resample needs complete rows). Per-arm tables use every valid answer. Both counts are shown. |
+| 3 / 4 | The noise rule applies to the recall-constant winner too; the stability word and the noise check are shown side by side. |
+| 5 | Rewording passes if the reworded top two keep their order, or their gap (either way round) is at most the rule-3 threshold. |
+| 6 | Persona means and SDs are over personas, no-persona ones over calls; "same ranking" compares those means. |
+| 7 | "N is lowest" means strictly lowest; a tie fails. |
+| 8 | Trust is compared paired by persona. |
+| Subgroups | "Indicative" when the group has under 30 personas; 65 counts as 65+. |
+| 1 | Effects vs C0 for S1-S4 only. |
+
+## Rewording texts (11 Dec, written after `main`, before any rewording call)
+
+`main` top two: S4 (79.2), S1 (74.9). One rewording each, same meaning and commitments, no new facts, similar length:
+
+| Arm | Original | Reworded |
+|---|---|---|
+| S4-rw | We're recalling the affected units and halting shipments today. We're also checking whether other models are affected. | As of today we're recalling the units that may be affected and have stopped shipping them. We're also looking at whether any of our other models have the same problem. |
+| S1-rw | People trusted us to make a safe product. We fell short, and I take responsibility for how we respond and make this right. | Our customers relied on us for a safe product. We didn't deliver that, and it's on me to make sure we respond properly and put it right. |
