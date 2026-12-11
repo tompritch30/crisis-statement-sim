@@ -15,7 +15,6 @@ import threading
 import time
 from collections.abc import Sequence
 from datetime import UTC, datetime
-from functools import cached_property
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
@@ -48,9 +47,10 @@ class CompletionRequest(BaseModel):
     The system prompt is `system_prefix` (text shared by every call, which backends
     may cache separately) followed by `system`.
 
-    `arm_id`, `call_index` and `attempt` are never sent to the model. They make each
-    cell of the study (arm, call) and each retry its own cache entry, so identical
-    prompts in different arms or calls stay independent samples.
+    `run`, `arm_id`, `call_index` and `attempt` are never sent to the model. They make
+    each run, each cell of the study (arm, call) and each retry its own cache entry, so
+    identical prompts in different runs, arms or calls stay independent samples (and
+    a main run never reuses a pilot reply).
 
     `json_schema`, when set, asks the backend to constrain the reply to that schema;
     the reply text is then the JSON object.
@@ -72,6 +72,7 @@ class CompletionRequest(BaseModel):
     max_tokens: int = Field(gt=0)
     effort: Effort | None = None
     json_schema: dict[str, Any] | None = None
+    run: str | None = None
     arm_id: str | None = None
     call_index: int = Field(default=0, ge=0)
     attempt: int = Field(default=0, ge=0)
@@ -140,6 +141,7 @@ def _append_usage(path: Path, request: CompletionRequest, completion: Completion
         "backend": completion.backend,
         "model": completion.model,
         "effort": request.effort,
+        "run": request.run,
         "arm_id": request.arm_id,
         "call_index": request.call_index,
         "attempt": request.attempt,
@@ -177,6 +179,12 @@ class _CliResult(BaseModel):
     model_usage: dict[str, Any] = Field(default_factory=dict, alias="modelUsage")
 
 
+def _cli_env() -> dict[str, str]:
+    """The caller's environment with the CLI's self-update off: a run must use one version
+    throughout. The rest is kept because the CLI needs HOME and PATH to find its login."""
+    return {**os.environ, "DISABLE_AUTOUPDATER": "1"}
+
+
 class ClaudeCliBackend:
     """Calls the owner's logged-in Claude Code headless (`claude -p`), billed to that subscription.
 
@@ -209,11 +217,16 @@ class ClaudeCliBackend:
         self._usage_log = usage_log
         self._timeout_s = timeout_s
 
-    @cached_property
+    @property
     def version(self) -> str:
-        """`claude --version`, asked once per backend."""
+        """`claude --version`, asked afresh each time, so a run can check it did not change under it."""
         proc = subprocess.run(
-            [*self._command, "--version"], capture_output=True, text=True, timeout=60, check=True
+            [*self._command, "--version"],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=True,
+            env=_cli_env(),
         )
         return proc.stdout.strip()
 
@@ -252,6 +265,7 @@ class ClaudeCliBackend:
                     timeout=self._timeout_s,
                     check=False,
                     cwd=empty_dir,
+                    env=_cli_env(),
                 )
             except subprocess.TimeoutExpired as exc:
                 raise BackendError(f"claude CLI timed out after {self._timeout_s}s") from exc

@@ -89,3 +89,29 @@ Newest at the bottom. One dated entry per working session: who, what, decisions,
 **Summary**: see `results/pilot_summary.md`. C0 stop share 100% (structured first) and 90% (free text first). Stock-phrase hits 0 in both runs.
 
 **Leak check on stored results**: grep for `@`, email patterns, `/home/`, `/tmp/` and environment words (2026, December, linux, zsh, wsl, email, account) in `results/raw/*.jsonl`: 0 hits. Records store only the reply and metadata, so no runner change or test was needed.
+
+## 2026-12-11: step 2b, no-persona arm, pilot-no-persona, main run definitions
+
+**Who**: Claude Code subagent, Opus 5.5 (medium effort), briefed by the lead after Gate 2 (DECISIONS rows 9-15).
+
+**Built**
+- No-persona baseline as data: `stimulus.NO_PERSONA` ("I'm a US adult who owns this air fryer.") fills the `<person>` block; the instructions, frame and questions are unchanged. `runner.Cell.persona` is now `Persona | None`. With None, the key is `<arm>/none/<call>`, calls differ only by `call_index` (so each gets its own cache entry), and option order alternates by call index, because there is no persona id to counterbalance on. `Record.persona_id` is `int | None`. Persona prompts are unchanged, so the existing pilot hashes still match.
+- `summary.py`: a no-persona call counts as its own unit for mean and SD, since there is no persona to average over.
+- Tests: the no-persona `<person>` block holds no survey field and no digit; no-persona calls are distinct cells with alternating order and `persona_id` None; no-persona SD is taken across calls (hand-computed).
+- `scripts/run_study.py`: `RunSpec.persona_ids=None` means no persona. Added `pilot-no-persona` (C0, S4 x 10 calls, free text first, low) and, not run, `main` (S1-S4, C0, N x 0-99, call 0), `retest` (same arms x 0-29, call 1), `recall-constant` (S1-recall..S4-recall x 0-99, call 0) and `no-persona` (S1-S4, C0 x calls 0-24). All of these use Sonnet 5.5, effort low, free text first and 4 workers. Cell counts checked: 600, 180, 400, 125.
+- `scripts/pilot_summary.py`: adds the pilot-no-persona rows and the row 12 comparison and verdict, printed and written to `results/pilot_summary.md`.
+
+**pilot-no-persona run**: 20 real calls in 0.34 min (58.2 calls/min), $0.0923, 0 failures. No `@`, `/home/` or `/tmp/` in the raw file.
+
+**Row 12 result (pre-written rule)**: check_or_contact mean gaps are C0 4.2 and S4 7.0 (limit 3); SD gaps are 0.4 and 1.0 (limit 2). Verdict: the personas change check_or_contact (no on both arms, on the mean). Observation, no decision: the no-persona trust and buy_again answers were identical across all 10 calls (SD 0.0), and the persona SDs on check_or_contact (3.9-4.4) are close to the no-persona call-to-call SDs (2.9-4.8).
+
+**For the lead**: `main` shares 30 cells (C0, N and S4 x personas 0-9, call 0) and `no-persona` shares 20 cells (C0 and S4, calls 0-9) with the pilots, with identical requests. So the `CachedBackend` will reuse the pilot replies for those cells instead of making new calls. Whether pilot replies may count in the main analysis is a design call; changing it would need a different cache identity (e.g. call-index offset).
+- 2026-12-11, step 2c (lead decision: main runs must not reuse pilot replies): `CompletionRequest.run` (the run name; never sent to the model) is set by the runner, so it keys the cache and is logged in `data/usage.jsonl`. Identical prompts in different runs now get separate model calls. Test: the same cell in two runs makes two backend calls, and rerunning one run makes none. Dry check with no model call: 0 of `main`'s 600, `no-persona`'s 125, `retest`'s 180 and `recall-constant`'s 400 first-attempt keys are in `data/cache`. As a control, the same requests keyed the pre-change way hit exactly the 30 and 20 pilot overlaps. The pilot raw files are unchanged. Their old cache entries are now unreachable, but a pilot rerun resumes from the raw file (every cell is finished), so it makes no call.
+- 2026-12-11, step 2d (fresh review, "fix cheap risks first"; no model calls, `data/usage.jsonl` still 84 lines):
+  - `run_study.ordered_cells(name, personas)` runs cells in a fixed shuffle seeded by sha256(run name), not arm by arm; keys are unchanged.
+  - `ClaudeCliBackend` passes `DISABLE_AUTOUPDATER=1` with the rest of the environment, and reads `claude --version` afresh each time. `run_cells` re-reads it at the end of a run and raises `RunSettingsError` if it changed.
+  - The resume guard also compares harness and backend versions.
+  - A cell stopped after a failed attempt 0 resumes at attempt 1.
+  - The pilot summary verdict text comes from the tolerance constants ("outside ... or ...", "within ... and ...").
+  - `scripts/__init__.py` added so `tests/test_run_study.py` can import `RUNS` (mypy saw the file under two module names without it).
+  - Tests: the run table pinned (arms, personas, calls, model, effort, free text first; 600/180/400/125) and the order fixed and mixed; resume refused on a new backend or harness version; a version change mid-run fails; resume at the retry; CLI autoupdater off with the env kept; version read afresh; no-persona cells go through `CachedBackend`.

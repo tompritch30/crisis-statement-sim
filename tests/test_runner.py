@@ -10,7 +10,7 @@ from statement_sim.llm import HARNESS_VERSION, BackendError, CachedBackend, Comp
 from statement_sim.personas import Persona, load_air_fryer_households, sample_personas
 from statement_sim.responses import Action, Failure
 from statement_sim.runner import Cell, Record, RunSettingsError, load_results, run_cells
-from statement_sim.stimulus import ARMS, Arm, build_prompt, option_order
+from statement_sim.stimulus import ARMS, NO_PERSONA, Arm, build_prompt, option_order
 from tests.fakes import FakeBackend
 
 ROWS = Path(__file__).parent / "fixtures" / "recs2024_rows.csv"
@@ -66,6 +66,7 @@ def test_every_cell_gets_an_answer_and_one_raw_line(personas: list[Persona], tmp
     assert set(results) == {cell.key for cell in cells}
     for cell in cells:
         record = results[cell.key]
+        assert cell.persona is not None
         assert record.answer is not None
         assert record.answer.stopped
         assert (record.run, record.arm_id, record.persona_id) == (
@@ -83,6 +84,7 @@ def test_each_record_says_which_prompt_harness_and_backend_produced_it(
 ) -> None:
     [cell] = grid(personas[:1], arms=ARMS[:1])
     record = run([cell], FakeBackend(reply=VALID), tmp_path)[cell.key]
+    assert cell.persona is not None
     assert record.prompt_sha256 == build_prompt(cell.persona.text, cell.arm, cell.persona.persona_id).sha256
     assert (record.harness_version, record.backend_version) == (HARNESS_VERSION, FakeBackend.version)
     assert record.stop_reason == "end_turn"
@@ -236,3 +238,85 @@ def test_a_failed_call_stops_the_run_before_the_remaining_cells(
     with pytest.raises(BackendError, match="timed out"):
         run(cells, fake, tmp_path, workers=1)
     assert len(fake.requests) < len(cells)
+
+
+def test_a_no_persona_prompt_holds_no_survey_fields() -> None:
+    system = Cell(persona=None, arm=ARMS[0]).prompt(free_text_first=True).system
+    # The fields a persona text is built from (personas.persona_text), none of which may appear here.
+    for field in ("income", "education", "race", "Hispanic", "rent", "household", "confidence", "region"):
+        assert field.lower() not in system.lower()
+    assert NO_PERSONA in system
+    assert not any(ch.isdigit() for ch in system)
+
+
+def test_no_persona_calls_are_distinct_cells_that_alternate_option_order(tmp_path: Path) -> None:
+    cells = [Cell(persona=None, arm=ARMS[0], call_index=i) for i in range(4)]
+    fake = FakeBackend(reply=VALID)
+    results = run(cells, CachedBackend(fake, cache_dir=tmp_path / "cache"), tmp_path)
+    assert len(fake.requests) == 4
+    assert len(results) == 4
+    orders = [results[cell.key].option_order for cell in cells]
+    assert orders[0] == orders[2] == tuple(Action)
+    assert orders[1] == orders[3] == tuple(Action)[::-1]
+    assert all(record.persona_id is None for record in results.values())
+
+
+def test_the_same_cell_in_two_runs_is_two_model_calls(personas: list[Persona], tmp_path: Path) -> None:
+    # Pilot replies informed the design, so a main run must never reuse them from the cache.
+    fake = FakeBackend(reply=VALID)
+    cached = CachedBackend(fake, cache_dir=tmp_path / "cache")
+    cells = grid(personas[:1], arms=ARMS[:1])
+    for run_name in ("pilot", "main"):
+        run_cells(cells, run=run_name, model=MODEL, backend=cached, results_dir=tmp_path)
+    assert len(fake.requests) == 2
+    run_cells(cells, run="main", model=MODEL, backend=cached, results_dir=tmp_path / "again")
+    assert len(fake.requests) == 2
+
+
+def test_resuming_with_another_backend_version_is_refused(personas: list[Persona], tmp_path: Path) -> None:
+    run(grid(personas[:1]), FakeBackend(reply=VALID), tmp_path)
+    upgraded = FakeBackend(reply=VALID)
+    upgraded.version = "fake 2.0"
+    with pytest.raises(RunSettingsError, match="version"):
+        run(grid(personas), upgraded, tmp_path)
+    assert upgraded.requests == []
+
+
+def test_resuming_records_from_another_harness_version_is_refused(
+    personas: list[Persona], tmp_path: Path
+) -> None:
+    run(grid(personas[:1]), FakeBackend(reply=VALID), tmp_path)
+    path = tmp_path / "pilot.jsonl"
+    path.write_text(
+        path.read_text().replace(f'"harness_version":"{HARNESS_VERSION}"', '"harness_version":"0"')
+    )
+    with pytest.raises(RunSettingsError, match="version"):
+        run(grid(personas[:1]), FakeBackend(reply=VALID), tmp_path)
+
+
+def test_a_backend_that_changes_version_during_a_run_fails_loudly(
+    personas: list[Persona], tmp_path: Path
+) -> None:
+    fake = FakeBackend()
+
+    def upgrade_midway(request: CompletionRequest) -> str:
+        fake.version = "fake 2.0"
+        return VALID
+
+    fake.reply = upgrade_midway
+    with pytest.raises(RunSettingsError, match="version"):
+        run(grid(personas[:1]), fake, tmp_path)
+
+
+def test_a_cell_whose_first_attempt_failed_resumes_at_the_retry(
+    personas: list[Persona], tmp_path: Path
+) -> None:
+    cells = grid(personas[:1], arms=ARMS[:1])
+    run(cells, FakeBackend(reply="not json"), tmp_path)
+    path = tmp_path / "pilot.jsonl"
+    path.write_text(path.read_text().splitlines(keepends=True)[0])  # stopped after attempt 0
+    fake = FakeBackend(reply=VALID)
+    result = run(cells, fake, tmp_path)
+    assert [r.attempt for r in fake.requests] == [1]
+    assert result[cells[0].key].answer is not None
+    assert [line["attempt"] for line in raw_lines(tmp_path)] == [0, 1]

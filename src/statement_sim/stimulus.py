@@ -52,6 +52,10 @@ RECALL_ARMS: tuple[Arm, ...] = tuple(
     Arm(f"{arm.id}-recall", arm.statement, recall_announced=True) for arm in ARMS[:4]
 )
 
+# The no-persona baseline (PLAN check 3): the same frame and questions with no survey facts,
+# to show whether the personas change the answers at all.
+NO_PERSONA = "I'm a US adult who owns this air fryer."
+
 # Fictional, so the model has no real brand history to draw on.
 _BRAND, _MODEL = "Brevona", "CrispMax 6"
 

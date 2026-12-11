@@ -12,6 +12,7 @@ Environment switches:
 - FAKE_CLAUDE_MODELS="a,b": the model ids reported in `modelUsage` ("" for none).
 - FAKE_CLAUDE_STOP_REASON: the reported `stop_reason` (default "end_turn").
 - FAKE_CLAUDE_SLEEP_S: seconds to hang before answering.
+- FAKE_CLAUDE_VERSION: what `--version` prints.
 """
 
 import json
@@ -27,7 +28,7 @@ def flag(name: str) -> str:
 
 def main() -> int:
     if "--version" in sys.argv[1:]:
-        sys.stdout.write("9.9.9 (Fake Claude)\n")
+        sys.stdout.write(os.environ.get("FAKE_CLAUDE_VERSION", "9.9.9 (Fake Claude)") + "\n")
         return 0
     prompt = sys.stdin.read()
     time.sleep(float(os.environ.get("FAKE_CLAUDE_SLEEP_S", "0")))
@@ -43,6 +44,7 @@ def main() -> int:
         "effort": flag("--effort"),
         "cwd": os.getcwd(),
         "cwd_entries": os.listdir("."),
+        "disable_autoupdater": os.environ.get("DISABLE_AUTOUPDATER"),
     }
     reply: dict[str, object] = {
         "type": "result",

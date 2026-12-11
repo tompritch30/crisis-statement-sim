@@ -353,3 +353,20 @@ def test_api_backend_refuses_a_temperature_before_calling_the_api(api: Anthropic
     with pytest.raises(UnsupportedSamplingError):
         api.complete(make_request().model_copy(update={"temperature": 0.2}))
     assert _MessagesStub.received == []
+
+
+def test_cli_backend_turns_the_autoupdater_off_and_keeps_the_environment(
+    cli: ClaudeCliBackend, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_CLAUDE_STOP_REASON", "refusal")
+    completion = cli.complete(make_request())
+    assert json.loads(completion.text)["disable_autoupdater"] == "1"
+    assert completion.stop_reason == "refusal"
+
+
+def test_cli_backend_reads_the_version_afresh_each_time(
+    cli: ClaudeCliBackend, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = cli.version
+    monkeypatch.setenv("FAKE_CLAUDE_VERSION", "10.0.0 (Fake Claude)")
+    assert (first, cli.version) == ("9.9.9 (Fake Claude)", "10.0.0 (Fake Claude)")

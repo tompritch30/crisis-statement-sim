@@ -7,11 +7,14 @@ resumes an interrupted run and refuses to resume with changed settings.
 Usage: uv run python scripts/run_study.py <run-name>   (after `make personas`)
 """
 
+import hashlib
 import json
 import sys
 import time
 from dataclasses import dataclass, replace
 from pathlib import Path
+
+import numpy as np
 
 from statement_sim.llm import DEFAULT_USAGE_LOG, CachedBackend, ClaudeCliBackend, Effort
 from statement_sim.personas import Persona
@@ -26,7 +29,7 @@ WORKERS = 4
 @dataclass(frozen=True)
 class RunSpec:
     arm_ids: tuple[str, ...]
-    persona_ids: tuple[int, ...]
+    persona_ids: tuple[int, ...] | None  # None: the no-persona baseline
     call_indices: tuple[int, ...]
     model: str
     effort: Effort
@@ -43,21 +46,48 @@ _PILOT = RunSpec(
     effort="low",
     free_text_first=False,
 )
+# The main runs: free text first and effort low (DECISIONS rows 11 and 15).
+_MAIN = RunSpec(
+    arm_ids=("S1", "S2", "S3", "S4", "C0", "N"),
+    persona_ids=tuple(range(100)),
+    call_indices=(0,),
+    model="claude-sonnet-5-5",
+    effort="low",
+    free_text_first=True,
+)
 RUNS: dict[str, RunSpec] = {
     "pilot-structured-first": _PILOT,
     "pilot-free-text-first": replace(_PILOT, free_text_first=True),
+    "pilot-no-persona": replace(
+        _PILOT, arm_ids=("C0", "S4"), persona_ids=None, call_indices=tuple(range(10)), free_text_first=True
+    ),
+    "main": _MAIN,
+    "retest": replace(_MAIN, persona_ids=tuple(range(30)), call_indices=(1,)),
+    "recall-constant": replace(_MAIN, arm_ids=("S1-recall", "S2-recall", "S3-recall", "S4-recall")),
+    "no-persona": replace(
+        _MAIN, arm_ids=("S1", "S2", "S3", "S4", "C0"), persona_ids=None, call_indices=tuple(range(25))
+    ),
 }
 
 
-def cells(spec: RunSpec, personas: list[Persona]) -> list[Cell]:
+def ordered_cells(name: str, personas: list[Persona]) -> list[Cell]:
+    """The run's cells in a fixed shuffled order seeded by the run name, not arm by arm,
+    so a run that stops and resumes later cannot line arms up with time of day."""
+    spec = RUNS[name]
     arms = {arm.id: arm for arm in (*ARMS, *RECALL_ARMS)}
     by_id = {p.persona_id: p for p in personas}
-    return [
-        Cell(persona=by_id[pid], arm=arms[arm_id], call_index=call)
+    chosen: tuple[Persona | None, ...] = (
+        (None,) if spec.persona_ids is None else tuple(by_id[pid] for pid in spec.persona_ids)
+    )
+    cells = [
+        Cell(persona=persona, arm=arms[arm_id], call_index=call)
         for arm_id in spec.arm_ids
-        for pid in spec.persona_ids
+        for persona in chosen
         for call in spec.call_indices
     ]
+    seed = int.from_bytes(hashlib.sha256(name.encode()).digest()[:8], "big")
+    order = np.random.default_rng(seed).permutation(len(cells))
+    return [cells[i] for i in order]
 
 
 def _usage_lines(path: Path = DEFAULT_USAGE_LOG) -> list[str]:
@@ -72,7 +102,7 @@ def main() -> int:
     spec = RUNS[name]
     lines = PERSONAS.read_text(encoding="utf-8").splitlines()
     personas = [Persona.model_validate_json(line) for line in lines]
-    todo = cells(spec, personas)
+    todo = ordered_cells(name, personas)
     before = len(_usage_lines())
     started = time.monotonic()
     kept = run_cells(

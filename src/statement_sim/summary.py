@@ -1,7 +1,8 @@
 """Per-arm description of one run's kept records: the numbers the pilot reports, with no checks or ranking.
 
 Means and SDs are across personas: each persona's calls in an arm are averaged
-first, so a persona with more calls does not count more.
+first, so a persona with more calls does not count more. In the no-persona
+baseline they are across calls.
 """
 
 import re
@@ -73,7 +74,12 @@ def _spread(by_persona: Mapping[int, list[int]]) -> Spread | None:
 
 
 def _summarise_arm(arm_id: str, records: list[Record]) -> ArmSummary:
-    answered = [(r.persona_id, r.answer) for r in records if r.answer is not None]
+    # A no-persona call has no one to average over, so each call is its own unit (negative ids).
+    answered = [
+        (r.persona_id if r.persona_id is not None else -1 - r.call_index, r.answer)
+        for r in records
+        if r.answer is not None
+    ]
     answers = [answer for _, answer in answered]
     items: dict[str, defaultdict[int, list[int]]] = {
         name: defaultdict(list) for name in ("check_or_contact", "trust", "buy_again")

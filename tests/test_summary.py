@@ -9,7 +9,7 @@ from statement_sim.summary import summarise
 
 def record(
     arm_id: str,
-    persona_id: int,
+    persona_id: int | None,
     action: Action | None = None,
     *,
     call_index: int = 0,
@@ -118,3 +118,12 @@ def test_stock_phrases_counted_case_insensitively_as_whole_words() -> None:
     [arm] = summarise(records)
     assert arm.stock_phrase_hits == 3
     assert arm.stock_phrase_answers == 1
+
+
+def test_each_no_persona_call_counts_as_its_own_respondent() -> None:
+    # No persona to average over, so the spread is across calls: trust 2, 4, 6 gives mean 4, SD 2.
+    records = [record("C0", None, Action.KEEP_USING, call_index=i, trust=t) for i, t in enumerate((2, 4, 6))]
+    [arm] = summarise(records)
+    assert arm.trust is not None
+    assert arm.trust.mean == pytest.approx(4.0)
+    assert arm.trust.sd == pytest.approx(2.0)

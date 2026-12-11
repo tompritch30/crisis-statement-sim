@@ -19,7 +19,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from statement_sim.llm import HARNESS_VERSION, Backend, CompletionRequest, Effort, is_requested_model
 from statement_sim.personas import Persona
 from statement_sim.responses import Action, Answer, Failure, Parsed, parse_reply
-from statement_sim.stimulus import Arm, Prompt, build_prompt
+from statement_sim.stimulus import NO_PERSONA, Arm, Prompt, build_prompt
 
 MAX_ATTEMPTS = 2  # the first try plus one retry on a rejected reply
 # Applied by the API backend only (the CLI has no flag); generous because thinking counts against it.
@@ -32,15 +32,25 @@ class RunSettingsError(ValueError):
 
 @dataclass(frozen=True)
 class Cell:
-    persona: Persona
+    """One call of the study design. `persona=None` is the no-persona baseline: its calls
+    differ only by `call_index`, and their option order alternates by call instead of persona."""
+
+    persona: Persona | None
     arm: Arm
     call_index: int = 0
 
     @property
+    def persona_id(self) -> int | None:
+        return None if self.persona is None else self.persona.persona_id
+
+    @property
     def key(self) -> str:
-        return f"{self.arm.id}/{self.persona.persona_id}/{self.call_index}"
+        who = "none" if self.persona is None else self.persona.persona_id
+        return f"{self.arm.id}/{who}/{self.call_index}"
 
     def prompt(self, free_text_first: bool) -> Prompt:
+        if self.persona is None:
+            return build_prompt(NO_PERSONA, self.arm, self.call_index, free_text_first)
         return build_prompt(self.persona.text, self.arm, self.persona.persona_id, free_text_first)
 
 
@@ -56,7 +66,7 @@ class Record(BaseModel):
     key: str
     run: str
     arm_id: str
-    persona_id: int
+    persona_id: int | None  # None for the no-persona baseline
     call_index: int
     attempt: int
     option_order: tuple[Action, ...]
@@ -118,14 +128,20 @@ def load_results(path: Path) -> dict[str, Record]:
 def _check_resume(
     kept: dict[str, Record],
     prompts: dict[str, Prompt],
-    settings: tuple[str, Effort | None, bool],
+    settings: tuple[str, Effort | None, bool, str, str],
 ) -> None:
     for record in kept.values():
-        stored = (record.requested_model, record.effort, record.free_text_first)
+        stored = (
+            record.requested_model,
+            record.effort,
+            record.free_text_first,
+            record.harness_version,
+            record.backend_version,
+        )
         if stored != settings:
             raise RunSettingsError(
-                f"run {record.run!r} was made with (model, effort, free_text_first) = {stored}, "
-                f"not {settings}; start a new run name instead"
+                f"run {record.run!r} was made with (model, effort, free_text_first, harness version, "
+                f"backend version) = {stored}, not {settings}; start a new run name instead"
             )
     for key, prompt in prompts.items():
         if key in kept and kept[key].prompt_sha256 != prompt.sha256:
@@ -150,20 +166,23 @@ def run_cells(
     A reply that fails to parse, or comes from a model other than `model`, is recorded
     and retried once. Any exception (a failed or timed-out call) cancels the cells not
     yet started and is re-raised; rerun to resume. Resuming with a different model,
-    effort, question order or prompt raises RunSettingsError.
+    effort, question order, prompt, harness or backend version raises RunSettingsError,
+    and so does a backend whose version changed during the run.
     """
     path = results_dir / f"{run}.jsonl"
     path.parent.mkdir(parents=True, exist_ok=True)
     prompts = {cell.key: cell.prompt(free_text_first) for cell in cells}
     kept = load_results(path)
-    _check_resume(kept, prompts, (model, effort, free_text_first))
-    done = {key for key, record in kept.items() if record.finished}
     backend_version = backend.version
+    _check_resume(kept, prompts, (model, effort, free_text_first, HARNESS_VERSION, backend_version))
+    done = {key for key, record in kept.items() if record.finished}
     lock = threading.Lock()
 
     def run_cell(cell: Cell) -> None:
         prompt = prompts[cell.key]
-        for attempt in range(MAX_ATTEMPTS):
+        # A cell stopped after a failed attempt resumes at its retry, not at a second first try.
+        first = kept[cell.key].attempt + 1 if cell.key in kept else 0
+        for attempt in range(first, MAX_ATTEMPTS):
             completion = backend.complete(
                 CompletionRequest(
                     model=model,
@@ -173,6 +192,7 @@ def run_cells(
                     max_tokens=MAX_TOKENS,
                     effort=effort,
                     json_schema=prompt.schema,
+                    run=run,
                     arm_id=cell.arm.id,
                     call_index=cell.call_index,
                     attempt=attempt,
@@ -183,7 +203,7 @@ def run_cells(
                 key=cell.key,
                 run=run,
                 arm_id=cell.arm.id,
-                persona_id=cell.persona.persona_id,
+                persona_id=cell.persona_id,
                 call_index=cell.call_index,
                 attempt=attempt,
                 option_order=prompt.option_order,
@@ -217,5 +237,10 @@ def run_cells(
         # On a failure, cells not yet started are dropped rather than run against a broken backend.
         pool.shutdown(cancel_futures=True)
 
+    if backend.version != backend_version:
+        raise RunSettingsError(
+            f"the backend changed version during run {run!r} ({backend_version!r} -> {backend.version!r}); "
+            "its records mix two versions"
+        )
     kept = load_results(path)
     return {cell.key: kept[cell.key] for cell in cells}
