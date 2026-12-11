@@ -66,3 +66,26 @@ Newest at the bottom. One dated entry per working session: who, what, decisions,
 - Persona text: census division dropped (not natural speech); region only. `division` removed from `Household` and `RECS_COLUMNS` (no remaining reader); personas regenerated with the same seed.
 - Mutation checks: reverting the enum fix, the cancel-on-failure, or the re-judging on load each makes its new test fail.
 - `docs/DECISIONS.md`: row for the `reaction` item and `free_text_first`. `docs/research/PROMPTING.md`: the prompting notes, personal details removed.
+
+## 2026-12-11: step 2a, pilot runs and summary (no go/no-go decided)
+
+**Who**: Claude Code subagent, Opus 5.5 (medium effort), briefed by the lead session.
+
+**Built**
+- `scripts/run_study.py <run>`: named runs as data (`RUNS`: arms, persona ids, call indices, model, effort, `free_text_first`), 4 workers, `CachedBackend(ClaudeCliBackend())`, writes `results/raw/<run>.jsonl` through `run_cells`. Prints wall time, real calls (usage-log delta, so cache hits are not counted), calls/min, CLI-reported cost and cells without a valid answer. Only `pilot-structured-first` and `pilot-free-text-first` are defined (C0, N, S4 x personas 0-9 x call 0, `claude-sonnet-5-5`, effort `low`).
+- `src/statement_sim/summary.py`: `summarise(records) -> list[ArmSummary]` (n valid, failures by type, stop share among valid answers, mean and SD across personas of each persona's mean for check_or_contact, trust and buy_again, actions used, stock-PR phrase counts). In the package rather than the script so step 3 can reuse it and the tests can import it.
+- `scripts/pilot_summary.py`: table to stdout and `results/pilot_summary.md` with 6 seeded (20261211) free-text examples per run.
+- `tests/test_summary.py`: stop share over all three stop options among valid answers only, failure counts per arm and type, per-persona averaging before mean and SD (hand-computed sqrt(8)), whole-word case-insensitive phrase count.
+
+**Decisions**
+- Effort `low` for the pilot: Anthropic's Sonnet 5.5 guide says to start chat-like or latency-sensitive work at `medium` or `low`, a gut reaction is not an accuracy task, and `claude --help` (2.1.289) accepts `low, medium, high, xhigh, max`. Not compared against another effort here (PROMPTING.md B suggested piloting low vs high; that would be a separate run).
+- Stock-PR phrase list (13 phrases, justified in the `summary.py` comment): a crude whole-word count, not a measure.
+- Prior art: no library adopted; per-arm counts, mean and SD are a few lines of numpy over the existing `Record` model.
+
+**Probe (Sonnet, one uncached call, $0.0281)**: still FAILS the strict check, on known items: the account-email `<system-reminder>`, the environment block (temp dir, platform, shell, OS, model, date) and the "Claude Agent SDK" identity line. Sonnet copied its system prompt this time, which shows two CLI boilerplate sentences not listed in step 1: a "Some tools are deferred..." paragraph before our prompt and an "If you intend to call multiple tools..." sentence after `</person>`. Neither carries personal data. No CLAUDE.md, memory, skills or tools beyond `StructuredOutput`. Proceeded with the pilot; flagged to the lead.
+
+**Pilot runs (60 real calls)**: each run 30 calls in 0.53-0.55 min (about 55 calls/min at 4 workers; per-call latency 3.6-4.7 s), $0.4339 total CLI-reported, 129,557 input and 17,052 output tokens, every reply `stop_reason` `tool_use`, served `claude-sonnet-5-5`, 0 failures, 0 retries, no rate-limit messages.
+
+**Summary**: see `results/pilot_summary.md`. C0 stop share 100% (structured first) and 90% (free text first). Stock-phrase hits 0 in both runs.
+
+**Leak check on stored results**: grep for `@`, email patterns, `/home/`, `/tmp/` and environment words (2026, December, linux, zsh, wsl, email, account) in `results/raw/*.jsonl`: 0 hits. Records store only the reply and metadata, so no runner change or test was needed.

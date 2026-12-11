@@ -66,3 +66,25 @@ Two reviewers per round, briefed as the company's FDE lead (validation) and as a
 |---|---|---|---|---|
 | 7 | Free-text position | A second free-text item, `reaction` ("your gut reaction, in a sentence or two"), plus a `free_text_first` switch: on, it is asked before the structured answers; off (the default), after them and before "what do you still want". The pilot runs both and picks one. | Fixing the order now | Two pieces of evidence pull opposite ways. Prompting research ([research/PROMPTING.md](research/PROMPTING.md), section C): in one study, asking for free text before mapping to a scale gave more realistic answer distributions than direct numeric ratings. Refute round 1: free text before the choice acts as reasoning and hardens it. **Pilot criterion, written before the pilot:** keep free-text-first only if it gives more between-persona spread on the 0-100 and trust items and fewer stock PR phrases in the free text, with C0 not saturated (stop share under 80%); otherwise structured first. |
 | 8 | What the CLI adds to each call | Accept and disclose. The probe shows `claude -p` adds an account reminder, an environment block (working folder, OS, date, model name) and, on Haiku, an agent identity line, even with our system prompt, no tools and `--safe-mode`. The system prompt tells the persona these describe the software, not the person. | API with our own key (none available); subagents (far more injected context) | The added text says nothing about the statements, and it's identical across arms, so it can't favour one statement. It's still a difference from a clean API call, so it's in the limitations. A results gate blocks any email-like string from reaching the committed replies. |
+
+## Pilot and gate 2 (11 Dec)
+
+Pilot: 10 personas x C0, N, S4 x both prompt orders, 60 calls, $0.43, no failures ([results/pilot_summary.md](../results/pilot_summary.md)).
+
+What it showed:
+- The stop share is saturated. The holding statement C0 got 100% (structured first) and 90% (free text first). The fire news makes everyone stop; the statement barely moves it.
+- The personas barely differ: SD about 5 on the 0-100 item, trust 3-4 out of 10 everywhere, and near-identical free text. This is the collapse towards the average the literature warns about.
+- The deny statement N lowers action (60-70% stop) and S4 raises it, so the instrument moves in the expected direction.
+- Every persona, even under S4, asked the same things: is my unit affected, will I get a refund or replacement, how long.
+
+Consultant (step back): carry on, with a narrower claim. "S4 wins" was known before the first call. The useful outputs are the framing ranking once a recall is a given, and what owners still need. Rank stability will flatter the result, because a model this consistent makes any gap look stable.
+
+| # | Decision | Picked | Rejected | Why |
+|---|---|---|---|---|
+| 9 | Primary outcome | 0-100 "check whether my unit is affected or contact the company", as the rule written before the pilot says (C0 stop share >= 80%) | Keep the stop share; an ordinal score over the 5 actions (personas used only 1-2 of them, so it's saturated too) | Breaking a rule written in advance after seeing data is worse than a flawed item. Its known bias (only S4 gives owners something to check) is handled by #10. |
+| 10 | Headline comparisons | (a) The four statements as written, for the brief's question. (b) The four statements with the recall held constant in the facts: here every statement leaves owners something to check, so the comparison is about framing. Both reported; (b) leads the framing advice. | (a) alone | Removes the S4 bias from the framing answer. |
+| 11 | Prompt order | Free text first | Structured first | Criterion written before the pilot (row 7): C0 less saturated (90% vs 100% stop) and more spread on N (SD 6.6 vs 2.1). Stock-PR phrases: zero in both. |
+| 12 | Extra pilot | One: a no-persona arm (C0 and S4, 10 calls each), rule written before running: if both arms' means are within 3 points and SDs within 2 points of the persona arms, the personas are decoration and we say so. | Effort medium; an interview-style persona rewrite | Those would be tuning until we like the answer. |
+| 13 | Past-experiment replay | Cut | Keep as appendix | Not about this client's case, and the model has almost certainly read the paper. |
+| 14 | Rank stability | Reported, but the winner must also lead by more than the call-to-call noise (SD of the difference between a persona's two calls, from the retest run). Gaps shown in points, not only as "wins x in 10". | Rank stability alone | With answers this consistent, a 3-point gap wins almost every resample; that's the model's consistency, not evidence. |
+| 15 | Effort | Stays low | Raise it | Set before the pilot; changing it now would be tuning. |
