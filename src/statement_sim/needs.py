@@ -41,7 +41,8 @@ class CodebookEntry:
 
 
 # A need is coded when any of its patterns matches. "other" has no patterns: it is coded only
-# when none of the five named needs is, so every answer gets at least one label.
+# when none of the five named needs is, so every answer gets at least one label. An answer
+# that only grumbles about the company lands in "other": a grumble is not a need.
 CODEBOOK: Mapping[Need, CodebookEntry] = {
     "check_unit": CodebookEntry(
         "whether their own unit, model or serial number is affected, or how to check that",

@@ -1,5 +1,55 @@
 # crisis-statement-sim
 
-Take-home study: which of four crisis statements lands best with 100 simulated personas, and how sure we are.
+A US appliance maker's new air fryer has overheated and caught fire in some homes. The CEO has four possible public statements and wants to know which one to lead with. This repo tests the four on 100 simulated US households that own an air fryer, recommends one, and checks how far the recommendation can be trusted.
 
-Status: scaffold only; study design pending. Setup: `uv sync`, then `uv run pytest -q`.
+Every result here comes from a language model role-playing survey personas, not from real people.
+
+## Result in brief
+
+| Statement | Check unit or contact company (0-100) | vs holding statement |
+|---|---|---|
+| 4. Immediate action (recall, halt shipments) | 79.2 | +12.6 |
+| 1. Accountability | 74.9 | +8.2 |
+| 2. Transparency | 71.5 | +4.8 |
+| 3. Independent scrutiny | 68.5 | +1.9 |
+| Holding statement (baseline) | 66.6 | |
+| Denial (should be last) | 60.7 | |
+
+- Statement 4 leads by 4.3 points, more than the run-to-run noise (2.65), and stays ahead when the top two are reworded.
+- With the recall already in the news story for all four, statements 1 and 4 are within the noise of each other. Most of statement 4's lead comes from the recall itself, not its wording.
+- Almost every simulated owner, whatever they read, asks whether their unit is affected and about a refund or replacement. Adding both to statement 4 nudged trust up 0.36 out of 10, below the bar set in advance.
+
+Full numbers, every check and its verdict: [results/RESULTS.md](results/RESULTS.md).
+
+## How it works
+
+1. **Personas** (`personas.py`). 100 households drawn by survey weight from the US Energy Information Administration's 2024 Residential Energy Consumption Survey (public domain), filtered to households that use an air fryer. Each becomes a short first-person profile written by code, not a model. Trust in big business is assigned half high, half low.
+2. **Stimulus** (`stimulus.py`). The same fictional news story for every arm, then one statement per call. Arms: the four statements verbatim, a holding statement as the baseline, a denial as a sanity check.
+3. **Runs** (`scripts/run_study.py`, `runner.py`, `llm.py`). Claude Sonnet 5.5 through the Claude Code CLI with our own system prompt, no tools and a JSON schema. Every reply is cached and committed in `results/raw/`.
+4. **Analysis** (`analysis.py`, `stats.py`, `scripts/make_results.py`). The rules in [docs/PREREG.md](docs/PREREG.md), written and committed before the main run: paired effects against the holding statement, bootstrap over personas, a noise rule from a retest, a recall-held-constant rerun, a rewording check and a persona-free comparison.
+5. **Free text** (`needs.py`). A keyword codebook for what owners still want, checked against an independent model coder in and out of sample.
+
+## Reproduce
+
+```sh
+uv sync
+make results          # rebuilds every table and chart from results/raw, offline, no account needed
+make test
+```
+
+To re-run from scratch: `make personas` (downloads the survey file and checks its SHA256), then `uv run python scripts/run_study.py <run>`. That needs a logged-in Claude Code CLI. The Anthropic API backend in `llm.py` exists but hasn't been run live.
+
+## How the study changed along the way
+
+[docs/DECISIONS.md](docs/DECISIONS.md) logs every choice with what was rejected and why, including the pivots: the original "would you stop using it" measure was saturated in the pilot, so the 0-100 measure took over by a rule written beforehand; a reviewer showed only statement 4 announces a recall, which led to the recall-held-constant rerun; and the plan was cut from about 3,900 calls to 1,900 after review. [docs/PLAN.md](docs/PLAN.md) is the plan as agreed before building.
+
+## Limits
+
+- One model family. The persona fields come from an energy survey, so they say little about how someone reacts to a safety statement; removing the personas gave the same ranking.
+- Answers cluster on round numbers, so a few points means a few personas moving one notch. Trust the direction more than the size of a gap.
+- Stated intentions, not behaviour. Real recall response is far lower than any simulated number here.
+- The CLI adds its own context to each call (date, folder, model name). It's identical across arms and the persona is told to ignore it, but it differs from a clean API call.
+
+## How it was built
+
+Built with Claude Code agents, one per step, each step reviewed by a separate agent that didn't write it, with an outside "step back" review at each gate and two rounds of critique on the plan before any code. Lint, strict types and tests run on every commit and in CI. [docs/AGENT-LOG.md](docs/AGENT-LOG.md) records what each agent did; [docs/ENGINEERING.md](docs/ENGINEERING.md) holds the rules they worked to.
