@@ -27,15 +27,19 @@ from matplotlib.figure import Figure
 
 from scripts.run_study import RUNS, RunSpec
 from statement_sim import analysis as an
+from statement_sim import needs as nd
 from statement_sim.personas import Persona
 from statement_sim.runner import load_results
-from statement_sim.stimulus import ARMS, REWORDED_ARMS
+from statement_sim.stimulus import ARMS, FIFTH_ARMS, REWORDED_ARMS
 from statement_sim.summary import ArmSummary, summarise
 
 RAW = Path("results/raw")
 OUT = Path("results")
 PERSONAS = Path("data/personas.jsonl")
-STUDY_RUNS = ("main", "retest", "recall-constant", "no-persona", "rewording")
+STUDY_RUNS = ("main", "retest", "recall-constant", "no-persona", "rewording", "fifth-statement")
+# The model passes on the needs codebook (scripts/check_needs.py): in-sample on main, held out on S4/S5.
+NEEDS_CHECK, NEEDS_HOLDOUT = "needs-check.jsonl", "needs-check-holdout.jsonl"
+FIFTH = ("S5", "S4")  # DECISIONS row 18: S5 minus S4
 MAIN_ARMS = (*an.STATEMENTS, an.CONTROL, an.SANITY)
 SEED = 20261211
 # Rule 5: main's top two arm ids -> their reworded arm ids (docs/DECISIONS.md, "Rewording texts").
@@ -157,6 +161,8 @@ class Inputs:
     runs: Mapping[str, an.Cells]
     summaries: Mapping[str, Mapping[str, ArmSummary]]
     personas: Sequence[Persona]
+    codings: Mapping[str, nd.ModelCoding] = field(default_factory=dict)
+    holdout_codings: Mapping[str, nd.ModelCoding] = field(default_factory=dict)
 
     def has(self, name: str) -> bool:
         return bool(self.runs[name].by_cell)
@@ -356,9 +362,291 @@ def _runs_table(report: Report, inputs: Inputs) -> None:
     report.add(*_table(["run", "cells kept / planned", "valid answers", "state"], rows))
 
 
+def _round_share(values: np.ndarray, step: int) -> float:
+    return float(np.mean(values % step == 0))
+
+
+def _histogram(path: Path, cells: an.Cells, units: Sequence[an.Unit]) -> None:
+    """Every main check/contact answer by value, pooled and per arm, multiples of 5 in dark."""
+    ink, faint = "#2b4a6f", "#b9c3cf"
+    values = {arm: an.valid_values(cells, arm, units) for arm in MAIN_ARMS}
+    pooled = np.concatenate(list(values.values()))
+    left = max(0, int(pooled.min()) - 2)
+    right = min(100, int(pooled.max()) + 2)
+    fig = Figure(figsize=(9, 6.6))
+    grid = fig.add_gridspec(3, 3, height_ratios=(1.4, 1, 1))
+    panels = [(fig.add_subplot(grid[0, :]), f"All six arms pooled (n {pooled.size})", pooled)]
+    first = fig.add_subplot(grid[1, 0])
+    # The arm panels share one y axis, so bar heights compare across arms.
+    arm_axes = [first, *(fig.add_subplot(grid[1 + i // 3, i % 3], sharey=first) for i in range(1, 6))]
+    panels += [
+        (ax, f"{arm} (n {values[arm].size})", values[arm])
+        for ax, arm in zip(arm_axes, MAIN_ARMS, strict=True)
+    ]
+    xs = np.arange(101)
+    on_five = xs % 5 == 0
+    for ax, title, v in panels:
+        counts = np.bincount(v.astype(np.int64), minlength=101)
+        ax.bar(xs[on_five], counts[on_five], width=0.85, color=ink)
+        ax.bar(xs[~on_five], counts[~on_five], width=0.85, color=faint)
+        ax.set_title(title, fontsize=9, loc="left")
+        ax.set_xlim(left, right)
+        for side in ("top", "right"):
+            ax.spines[side].set_visible(False)
+        ax.tick_params(labelsize=8, colors="#444444")
+    fig.suptitle(
+        "Simulated audience, main run: likely to check the unit or contact the company (0-100), "
+        "count of answers at each value",
+        fontsize=10,
+        x=0.01,
+        ha="left",
+    )
+    fig.tight_layout(rect=(0, 0.07, 1, 0.96))
+    fig.text(
+        0.01,
+        0.01,
+        f"x axis shows {left}-{right} of 0-100 (no answers outside it); arm panels share one y axis. "
+        f"Dark bars are multiples of 5: {_round_share(pooled, 5):.0%} of answers sit on them,\n"
+        "so a gap of a few points between arm means is some personas moving up one notch.",
+        fontsize=8,
+        color="#444444",
+    )
+    fig.savefig(path, dpi=150, metadata={"Software": None})
+
+
+def _valid_texts(cells: an.Cells, arm_id: str | None = None) -> dict[str, str]:
+    """Cell key -> `still_want` for every valid answer, on one arm or all."""
+    return {
+        r.key: r.answer.still_want
+        for r in cells.by_cell.values()
+        if r.answer is not None and (arm_id is None or r.arm_id == arm_id)
+    }
+
+
+def _agreement(
+    report: Report, key: str, codings: Mapping[str, nd.ModelCoding], texts: Mapping[str, str], source: str
+) -> None:
+    """The codebook against the model coder on the codings whose text matches an answer in `texts`."""
+    pairs, unusable = [], 0
+    for coding in codings.values():
+        if coding.labels is None or texts.get(coding.key) != coding.still_want:
+            unusable += 1
+            continue
+        pairs.append((nd.code(coding.still_want), coding.labels.needs))
+    if not codings:
+        report.add(NOT_RUN)
+        return
+    if not pairs:
+        report.add(f"No usable model codings ({unusable} without labels or not matching a {source} answer).")
+        return
+    agreement = nd.agreement(pairs)
+    report.add(
+        *_table(
+            ["need", "answers", "codebook yes", "model yes", "agreement", "Cohen's kappa"],
+            [
+                [
+                    a.need,
+                    a.n,
+                    a.rules_yes,
+                    a.model_yes,
+                    f"{a.agreement:.0%}",
+                    "- (both coders gave the same answer on every case)"
+                    if a.kappa is None
+                    else f"{a.kappa:.2f}",
+                ]
+                for a in agreement
+            ],
+        ),
+        "",
+        f"Model codings left out (no valid labels, or no matching {source} answer): {unusable}.",
+    )
+    for a in agreement:
+        report.put(f"{key}.{a.need}.n", a.n)
+        report.put(f"{key}.{a.need}.agreement", a.agreement)
+        report.put(f"{key}.{a.need}.kappa", a.kappa)
+
+
+# Answers that open by echoing the question ("what do you still want to know or get"), not volunteering.
+_ECHO = re.compile(r"^(I want to know|I\Wd want to know|I\Wd like to know|Tell me|Which)")
+
+
+def _needs_section(report: Report, inputs: Inputs) -> None:
+    report.section(
+        "Exploratory: needs mentioned in what owners still want (free-text coding, DECISIONS row 16)"
+    )
+    if not inputs.has("main"):
+        report.add(NOT_RUN)
+        return
+    texts = _valid_texts(inputs.runs["main"])
+    echo = sum(bool(_ECHO.match(t)) for t in texts.values())
+    report.put("needs.main.echo_openers", echo)
+    s5_texts = _valid_texts(inputs.runs["fifth-statement"], "S5")
+    s5_refund = (
+        f"Refund or replacement is still mentioned in "
+        f"{nd.shares([nd.code(t) for t in s5_texts.values()])['refund_replacement']:.0%} of S5 answers, "
+        "though S5 already promises it. "
+        if s5_texts
+        else ""
+    )
+    report.add(
+        "Simulated answers to the last question (what do you still want to know or get from the "
+        "company?), coded by a fixed keyword codebook (`src/statement_sim/needs.py`). An answer can "
+        'mention several needs; "other" means it mentions none of the five. Shares are of valid answers.',
+        "",
+        'Caveats. These are mentions, not measured unmet need. The question\'s wording ("know or get") '
+        f'shapes the answers: {echo} of {len(texts)} main answers open with "I want to know", "Tell me" '
+        f'or "Which". {s5_refund}'
+        "The codebook was tuned on the main and recall-constant answers before the model pass, so the "
+        "agreement on main is in-sample; the held-out check on fifth-statement answers is the "
+        "out-of-sample one. On check_unit and refund_replacement the main agreement is uninformative: "
+        "both coders said yes on every sampled answer. Timeline is undercounted: its patterns miss "
+        'phrasings such as "quick" or "from now". The model coder\'s instructions called the product '
+        '"a recalled kitchen appliance", a slight nudge towards recall needs.',
+        "",
+    )
+    rows = []
+    for run in ("main", "recall-constant", "fifth-statement"):
+        if not inputs.has(run):
+            continue
+        # fifth-statement is two arms chosen for the S5 comparison; a pooled row would mean nothing.
+        arms = RUNS[run].arm_ids if run == "fifth-statement" else (None, *RUNS[run].arm_ids)
+        for arm in arms:
+            codes = [nd.code(t) for t in _valid_texts(inputs.runs[run], arm).values()]
+            if not codes:
+                continue
+            shares = nd.shares(codes)
+            rows.append([run, arm or "all arms", len(codes), *(f"{shares[need]:.0%}" for need in nd.NEEDS)])
+            key = f"needs.{run}.{arm or 'all'}"
+            report.put(f"{key}.n", len(codes))
+            for need in nd.NEEDS:
+                report.put(f"{key}.{need}", shares[need])
+    report.add(*_table(["run", "arm", "n answers", *nd.NEEDS], rows))
+
+    report.add(
+        "",
+        "Agreement of the codebook with one independent model coder (Sonnet 5.5, effort low, same six "
+        "labels and definitions). In-sample: a seeded sample of main answers.",
+        "",
+    )
+    _agreement(report, "needs.agreement", inputs.codings, texts, "main")
+    report.add(
+        "",
+        "Out of sample: the same coder on a seeded sample of fifth-statement answers (20 S4, 20 S5), "
+        "which the codebook was not tuned on.",
+        "",
+    )
+    fifth_texts = _valid_texts(inputs.runs["fifth-statement"])
+    _agreement(report, "needs.holdout_agreement", inputs.holdout_codings, fifth_texts, "fifth-statement")
+
+    overall = nd.shares([nd.code(t) for t in texts.values()])
+    top = max((need for need in nd.NEEDS if need != nd.OTHER), key=lambda need: overall[need])
+    report.put("needs.top", top)
+    candidates = sorted((key, t) for key, t in texts.items() if top in nd.code(t))
+    # Examples come from the shortest third of the answers that mention the need, so they stay short.
+    short = sorted(candidates, key=lambda kt: (len(kt[1]), kt[0]))[: max(3, len(candidates) // 3)]
+    picks = sorted(_rng(16).choice(len(short), size=min(3, len(short)), replace=False))
+    report.add(
+        "",
+        f"Most mentioned need in main: **{top}** ({overall[top]:.0%} of {len(texts)} answers). "
+        "Three examples (simulated personas, verbatim, seeded pick):",
+        "",
+        *(f'- "{short[i][1]}" (arm {short[i][0].split("/")[0]})' for i in picks),
+    )
+
+
+def _fifth_section(report: Report, inputs: Inputs, words: Mapping[str, int]) -> None:
+    report.section("Exploratory: fifth statement S5 vs S4 (DECISIONS rows 17-18; both run fresh together)")
+    run = "fifth-statement"
+    if not inputs.has(run):
+        report.add(NOT_RUN)
+        return
+    cells, ids = inputs.runs[run], RUNS[run].persona_ids or ()
+    suffix = inputs.provisional(report, "fifth", [run])
+    arm, base = FIFTH
+    rng = _rng(18)
+    items: tuple[an.Item, ...] = ("trust", "buy_again")
+    results = [an.paired_difference(cells, arm, base, ids, item, rng) for item in items]
+    rows = []
+    for r in results:
+        means = {a: an.describe(cells, a, an.persona_units(ids), item=r.item).mean for a in (base, arm)}
+        ci = "-" if r.diff is None else f"{r.diff.mean:+.2f} [{r.diff.low:+.2f}, {r.diff.high:+.2f}]"
+        rows.append(
+            [
+                r.item,
+                r.n,
+                _f(means[base], 2),
+                _f(means[arm], 2),
+                ci,
+                _drops(r.drops),
+                "yes" if r.better else "no",
+            ]
+        )
+        report.put(f"fifth.{r.item}.n", r.n)
+        report.put(f"fifth.{r.item}.better", r.better)
+        if r.diff is not None:
+            report.put(f"fifth.{r.item}.diff", r.diff.mean)
+            report.put(f"fifth.{r.item}.ci_low", r.diff.low)
+            report.put(f"fifth.{r.item}.ci_high", r.diff.high)
+    report.add(
+        *_table(
+            [
+                "item (0-10)",
+                "n pairs",
+                f"{base} mean",
+                f"{arm} mean",
+                f"{arm} - {base} [95% CI]",
+                "dropped",
+                "counts as better",
+            ],
+            rows,
+        )
+    )
+    better = [r.item for r in results if r.better]
+    if len(better) == len(results):
+        verdict = f"{arm} counts as better"
+    elif not better:
+        verdict = f"{arm} changed what owners can do, not how they feel"
+    else:
+        rest = [r.item for r in results if not r.better]
+        verdict = (
+            f"{arm} counts as better on {', '.join(better)}; on {', '.join(rest)} "
+            "it changed what owners can do, not how they feel"
+        )
+    report.put("fifth.verdict", verdict)
+    diffs = [r.diff for r in results if r.diff is not None]
+    shifts = ""
+    if len(diffs) == len(results) and all(d.low > 0 and d.mean < an.FIFTH_BETTER for d in diffs):
+        shifts = (
+            f" Both shifts are positive, with intervals clear of zero, but both are under the "
+            f"{an.FIFTH_BETTER:g}-point bar."
+        )
+    report.add(
+        "",
+        f"Rule (row 18, set before running; that both items must pass was written down after the run, "
+        f"DECISIONS 'Clarifying rows 17-18'): {arm} counts as better if, on both trust and buy again, the "
+        f"mean paired difference is at least {an.FIFTH_BETTER:g} point and its 95% bootstrap interval "
+        f"(2,000 persona resamples) excludes 0. Verdict{suffix}: **{verdict}.**{shifts}",
+        "",
+    )
+    stops = {a: inputs.summaries[run].get(a) for a in (base, arm)}
+    stop_shares = {a: s.stop_share for a, s in stops.items() if s is not None}
+    saturated = len(stop_shares) == 2 and all(v == 1.0 for v in stop_shares.values())
+    report.add(
+        f"Check/contact for both arms: {arm} wins it by construction (it tells owners how to check their "
+        "unit and what they get), so it is reported, not judged. "
+        + (
+            "Stop share is saturated: 100% in both arms, so it cannot separate them."
+            if saturated
+            else "Stop share is reported for reference."
+        ),
+        "",
+    )
+    _arm_table(report, inputs, run, RUNS[run].arm_ids, words, 17)
+
+
 def build(inputs: Inputs) -> Built:
     report = Report()
-    words = an.word_counts((*ARMS, *REWORDED_ARMS))
+    words = an.word_counts((*ARMS, *REWORDED_ARMS, *FIFTH_ARMS))
     main_ids = RUNS["main"].persona_ids or ()
     recall_ids = RUNS["recall-constant"].persona_ids or ()
     runs = inputs.runs
@@ -404,6 +692,17 @@ def build(inputs: Inputs) -> Built:
     main_means = _arm_table(report, inputs, "main", MAIN_ARMS, words, 1) if inputs.has("main") else None
     if main_means is None:
         report.add(NOT_RUN)
+    else:
+        pooled = np.concatenate([an.valid_values(main, arm, main_units) for arm in MAIN_ARMS])
+        five, ten = _round_share(pooled, 5), _round_share(pooled, 10)
+        report.add(
+            "",
+            f"Round numbers: {five:.0%} of the {pooled.size} answers are multiples of 5 and {ten:.0%} "
+            "multiples of 10 (`primary_histogram.png`), so a gap of a few points between arm means is "
+            "some personas moving one notch.",
+        )
+        report.put("main.primary.share_multiple_of_5", five)
+        report.put("main.primary.share_multiple_of_10", ten)
 
     report.section("Rule 1: effect vs the holding statement C0 (main, paired by persona)")
     if inputs.has("main"):
@@ -426,22 +725,32 @@ def build(inputs: Inputs) -> Built:
     else:
         report.add(NOT_RUN)
 
-    report.section("Rule 2: ranking and rank stability (main, S1-S4)")
+    # DECISIONS row 19: under rules 2 and 4 the noise-rule call comes first and is the headline;
+    # rank stability follows, because with answers this consistent it is near 100% for any gap.
+    both = inputs.has("main") and inputs.has("retest")
+    noise = an.noise(main, runs["retest"]) if both else None
+    no_noise = "Noise rule: " + (NOT_ENOUGH[0].lower() + NOT_ENOUGH[1:] if both else "retest not run yet.")
+
+    report.section("Rule 2: ranking (main, S1-S4): noise rule first, then rank stability")
     main_rank = an.rank(main, an.STATEMENTS, main_ids, _rng(4)) if inputs.has("main") else None
     if main_rank:
+        if noise:
+            noise_suffix = inputs.provisional(report, "rule3", ["main", "retest"])
+            _call(report, "rule3", "Noise rule (rule 3) call, main", main_rank, noise, noise_suffix)
+        else:
+            report.add(no_noise)
+        report.add("")
         suffix = inputs.provisional(report, "rule2", ["main"])
         _ranking(report, "rule2", main_rank)
         report.add(
             "",
-            f"Rule 2 verdict{suffix}: {main_rank.winner} first in "
-            f"{main_rank.first_share[main_rank.winner]:.0%} of resamples: **{main_rank.stability}**.",
+            f"Rank stability (rule 2){suffix}: {main_rank.winner} first in "
+            f"{main_rank.first_share[main_rank.winner]:.0%} of resamples: {main_rank.stability}.",
         )
     else:
         report.add(NOT_ENOUGH if inputs.has("main") else NOT_RUN)
 
-    report.section("Rule 3: noise rule (retest call 1 minus main call 0, S1-S4, personas 0-29)")
-    both = inputs.has("main") and inputs.has("retest")
-    noise = an.noise(main, runs["retest"]) if both else None
+    report.section("Rule 3: noise threshold (retest call 1 minus main call 0, S1-S4, personas 0-29)")
     if noise:
         report.add(
             *_table(
@@ -449,36 +758,41 @@ def build(inputs: Inputs) -> Built:
                 [[noise.n_pairs, _drops(noise.drops), f"{noise.sd:.2f}", f"{noise.threshold:.2f}"]],
             ),
             "",
+            "The calls that use this threshold lead the rule 2 and rule 4 sections.",
         )
         report.put("rule3.n_pairs", noise.n_pairs)
         report.put("rule3.sd", noise.sd)
         report.put("rule3.threshold", noise.threshold)
         report.put("rule3.dropped_failed", noise.drops.failed)
         report.put("rule3.dropped_mismatched", noise.drops.mismatched)
-        if main_rank:
-            suffix = inputs.provisional(report, "rule3", ["main", "retest"])
-            _call(report, "rule3", "Rule 3 verdict (main)", main_rank, noise, suffix)
-        else:
-            report.add("Rule 3 verdict: needs the rule 2 ranking; " + NOT_ENOUGH[0].lower() + NOT_ENOUGH[1:])
     else:
         report.add(NOT_ENOUGH if both else NOT_RUN)
 
-    report.section("Rule 4: recall held constant (recall-constant, S1-S4 with a recall in the facts)")
+    report.section(
+        "Rule 4: recall held constant (recall-constant, S1-S4 with a recall in the facts): "
+        "noise rule first, then rank stability"
+    )
     recall_means, recall_rank = None, None
     if inputs.has("recall-constant"):
-        recall_means = _arm_table(report, inputs, "recall-constant", an.RECALL_STATEMENTS, words, 2)
         recall_rank = an.rank(runs["recall-constant"], an.RECALL_STATEMENTS, recall_ids, _rng(5))
     if recall_rank:
         suffix = inputs.provisional(report, "rule4", ["recall-constant"])
+        if noise:
+            _call(report, "rule4", "Rule 4 call (noise rule)", recall_rank, noise, suffix)
+        else:
+            report.add(no_noise)
+        report.add("")
+    if inputs.has("recall-constant"):
+        recall_means = _arm_table(report, inputs, "recall-constant", an.RECALL_STATEMENTS, words, 2)
+    if recall_rank:
         report.add("")
         _ranking(report, "rule4", recall_rank)
         report.add(
             "",
-            f"Rule 4 verdict{suffix}: {recall_rank.winner} first in "
-            f"{recall_rank.first_share[recall_rank.winner]:.0%} of resamples: **{recall_rank.stability}**.",
+            f"Rank stability{suffix}: {recall_rank.winner} first in "
+            f"{recall_rank.first_share[recall_rank.winner]:.0%} of resamples: {recall_rank.stability}"
+            + ("; the noise-rule call above is the one that counts." if noise else "."),
         )
-        if noise:
-            _call(report, "rule4", "With the rule 3 noise threshold", recall_rank, noise, suffix)
         if main_rank:
             changed = an.order_changed(main_rank, recall_rank)
             ties = [g for r in (main_rank, recall_rank) for g in r.ties]
@@ -611,8 +925,11 @@ def build(inputs: Inputs) -> Built:
     else:
         report.add(NOT_RUN)
 
+    _needs_section(report, inputs)
+    _fifth_section(report, inputs, words)
+
     report.section("Failures after retry, per run and arm")
-    order = (*MAIN_ARMS, *an.RECALL_STATEMENTS, *(a.id for a in REWORDED_ARMS))
+    order = (*MAIN_ARMS, *an.RECALL_STATEMENTS, *(a.id for a in REWORDED_ARMS), *(a.id for a in FIFTH_ARMS))
     fail_rows = []
     for name in STUDY_RUNS:
         by_arm = inputs.summaries.get(name, {})
@@ -638,6 +955,8 @@ def load(raw: Path, personas_path: Path) -> Inputs:
         runs={name: an.Cells.of(records) for name, records in loaded.items()},
         summaries={name: {s.arm_id: s for s in summarise(records)} for name, records in loaded.items()},
         personas=personas,
+        codings=nd.load_codings(raw / NEEDS_CHECK),
+        holdout_codings=nd.load_codings(raw / NEEDS_HOLDOUT),
     )
 
 
@@ -645,7 +964,8 @@ def main(raw: Path = RAW, out: Path = OUT, personas_path: Path = PERSONAS) -> in
     leaks = [
         hit for path in sorted(raw.glob("*.jsonl")) for hit in find_leaks(path.name, path.read_text("utf-8"))
     ]
-    built = build(load(raw, personas_path))
+    inputs = load(raw, personas_path)
+    built = build(inputs)
     markdown = "\n".join(built.report.lines) + "\n"
     numbers = json.dumps(built.report.numbers, indent=1, sort_keys=True) + "\n"
     leaks += find_leaks("RESULTS.md", markdown) + find_leaks("results.json", numbers)
@@ -669,6 +989,13 @@ def main(raw: Path = RAW, out: Path = OUT, personas_path: Path = PERSONAS) -> in
         [("main", built.main_means), ("recall held constant", built.recall_means)],
     )
     print(f"wrote {out / 'primary_by_statement.png'}", file=sys.stderr)
+    if inputs.has("main"):
+        _histogram(
+            out / "primary_histogram.png",
+            inputs.runs["main"],
+            an.persona_units(RUNS["main"].persona_ids or ()),
+        )
+        print(f"wrote {out / 'primary_histogram.png'}", file=sys.stderr)
     return 0
 
 

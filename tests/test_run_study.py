@@ -22,6 +22,7 @@ def personas() -> list[Persona]:
         ("recall-constant", tuple(f"{s}-recall" for s in STATEMENTS), tuple(range(100)), (0,), 400),
         ("no-persona", (*STATEMENTS, "C0"), None, tuple(range(25)), 125),
         ("rewording", ("S4-rw", "S1-rw"), tuple(range(100)), (0,), 200),
+        ("fifth-statement", ("S4", "S5"), tuple(range(100)), (0,), 200),
     ],
 )
 def test_main_runs_are_defined_as_the_plan_says(

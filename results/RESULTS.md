@@ -11,6 +11,7 @@ Every number here comes from a model role-playing survey personas, not from real
 | recall-constant | 400 / 400 | 400 | complete |
 | no-persona | 125 / 125 | 125 | complete |
 | rewording | 200 / 200 | 200 | complete |
+| fifth-statement | 200 / 200 | 200 | complete |
 
 ## Rule 7: sanity (N lowest of the six in main)
 
@@ -27,6 +28,8 @@ Means: S1 74.9, S2 71.5, S3 68.5, S4 79.2, C0 66.6, N 60.7. Lowest: N. Rule 7 pa
 | C0 | 10 | 100 | 66.6 [65.6, 67.7] | 5.2 | 95% | 3.1 (1.1) | 3.1 (1.1) |
 | N | 28 | 100 | 60.7 [59.4, 62.1] | 6.8 | 65% | 3.5 (1.5) | 3.4 (1.4) |
 
+Round numbers: 88% of the 600 answers are multiples of 5 and 64% multiples of 10 (`primary_histogram.png`), so a gap of a few points between arm means is some personas moving one notch.
+
 ## Rule 1: effect vs the holding statement C0 (main, paired by persona)
 
 | arm | n pairs | minus C0, points [95% CI] | dropped |
@@ -36,7 +39,9 @@ Means: S1 74.9, S2 71.5, S3 68.5, S4 79.2, C0 66.6, N 60.7. Lowest: N. Rule 7 pa
 | S3 | 100 | +1.9 [+0.9, +2.9] | 0 failed, 0 not run |
 | S4 | 100 | +12.6 [+11.7, +13.5] | 0 failed, 0 not run |
 
-## Rule 2: ranking and rank stability (main, S1-S4)
+## Rule 2: ranking (main, S1-S4): noise rule first, then rank stability
+
+Noise rule (rule 3) call, main: S4 leads S1 by 4.35 points against a noise threshold of 2.65, so it beats the noise; call: **stable**.
 
 | rank | arm | mean (n personas) | share of resamples first |
 |---|---|---|---|
@@ -47,17 +52,19 @@ Means: S1 74.9, S2 71.5, S3 68.5, S4 79.2, C0 66.6, N 60.7. Lowest: N. Rule 7 pa
 
 Personas dropped (any ranked cell): 0 failed, 0 not run. Lead of S4 over S1: 4.3 points [3.6, 5.1]. Tied means: none.
 
-Rule 2 verdict: S4 first in 100% of resamples: **stable**.
+Rank stability (rule 2): S4 first in 100% of resamples: stable.
 
-## Rule 3: noise rule (retest call 1 minus main call 0, S1-S4, personas 0-29)
+## Rule 3: noise threshold (retest call 1 minus main call 0, S1-S4, personas 0-29)
 
 | pairs | dropped | SD of the difference | threshold (SD / sqrt 2) |
 |---|---|---|---|
 | 120 | 0 failed, 0 not run | 3.75 | 2.65 |
 
-Rule 3 verdict (main): S4 leads S1 by 4.35 points against a noise threshold of 2.65, so it beats the noise; call: **stable**.
+The calls that use this threshold lead the rule 2 and rule 4 sections.
 
-## Rule 4: recall held constant (recall-constant, S1-S4 with a recall in the facts)
+## Rule 4: recall held constant (recall-constant, S1-S4 with a recall in the facts): noise rule first, then rank stability
+
+Rule 4 call (noise rule): S1-recall leads S4-recall by 0.92 points against a noise threshold of 2.65, so it does not beat the noise; call: **too close to call**.
 
 | arm | words | n | check/contact 0-100 mean [95% CI] | SD | stop share | trust 0-10 mean (SD) | buy again 0-10 mean (SD) |
 |---|---|---|---|---|---|---|---|
@@ -75,8 +82,7 @@ Rule 3 verdict (main): S4 leads S1 by 4.35 points against a noise threshold of 2
 
 Personas dropped (any ranked cell): 0 failed, 0 not run. Lead of S1-recall over S4-recall: 0.9 points [0.4, 1.4]. Tied means: none.
 
-Rule 4 verdict: S1-recall first in 100% of resamples: **stable**.
-With the rule 3 noise threshold: S1-recall leads S4-recall by 0.92 points against a noise threshold of 2.65, so it does not beat the noise; call: **too close to call**.
+Rank stability: S1-recall first in 100% of resamples: stable; the noise-rule call above is the one that counts.
 Order of S1-S3 vs main: **changed**.
 
 ## Rule 5: rewording (top two from main, each reworded once)
@@ -111,6 +117,77 @@ Trust (0-10): S4 4.2, S1 3.9 (n 100, dropped 0 failed, 0 not run). Runner-up min
 | trust in big business: high | 50 | 76.0 (50) | 72.3 (50) | 69.0 (50) | 79.3 (50) | 67.5 (50) | 57.8 (50) |
 | trust in big business: low | 50 | 73.7 (50) | 70.6 (50) | 68.0 (50) | 79.1 (50) | 65.8 (50) | 63.5 (50) |
 
+## Exploratory: needs mentioned in what owners still want (free-text coding, DECISIONS row 16)
+
+Simulated answers to the last question (what do you still want to know or get from the company?), coded by a fixed keyword codebook (`src/statement_sim/needs.py`). An answer can mention several needs; "other" means it mentions none of the five. Shares are of valid answers.
+
+Caveats. These are mentions, not measured unmet need. The question's wording ("know or get") shapes the answers: 565 of 600 main answers open with "I want to know", "Tell me" or "Which". Refund or replacement is still mentioned in 100% of S5 answers, though S5 already promises it. The codebook was tuned on the main and recall-constant answers before the model pass, so the agreement on main is in-sample; the held-out check on fifth-statement answers is the out-of-sample one. On check_unit and refund_replacement the main agreement is uninformative: both coders said yes on every sampled answer. Timeline is undercounted: its patterns miss phrasings such as "quick" or "from now". The model coder's instructions called the product "a recalled kitchen appliance", a slight nudge towards recall needs.
+
+| run | arm | n answers | check_unit | refund_replacement | timeline | cause | other_products | other |
+|---|---|---|---|---|---|---|---|---|
+| main | all arms | 600 | 100% | 99% | 6% | 47% | 2% | 0% |
+| main | S1 | 100 | 100% | 100% | 11% | 42% | 0% | 0% |
+| main | S2 | 100 | 100% | 100% | 2% | 23% | 0% | 0% |
+| main | S3 | 100 | 100% | 100% | 2% | 55% | 0% | 0% |
+| main | S4 | 100 | 100% | 100% | 20% | 51% | 11% | 0% |
+| main | C0 | 100 | 100% | 100% | 1% | 46% | 0% | 0% |
+| main | N | 100 | 100% | 92% | 0% | 67% | 0% | 0% |
+| recall-constant | all arms | 400 | 100% | 100% | 29% | 37% | 4% | 0% |
+| recall-constant | S1-recall | 100 | 100% | 100% | 50% | 41% | 0% | 0% |
+| recall-constant | S2-recall | 100 | 100% | 100% | 17% | 12% | 0% | 0% |
+| recall-constant | S3-recall | 100 | 100% | 100% | 20% | 52% | 0% | 0% |
+| recall-constant | S4-recall | 100 | 100% | 100% | 29% | 44% | 14% | 0% |
+| fifth-statement | S4 | 100 | 100% | 100% | 18% | 49% | 9% | 0% |
+| fifth-statement | S5 | 100 | 78% | 100% | 79% | 70% | 11% | 0% |
+
+Agreement of the codebook with one independent model coder (Sonnet 5.5, effort low, same six labels and definitions). In-sample: a seeded sample of main answers.
+
+| need | answers | codebook yes | model yes | agreement | Cohen's kappa |
+|---|---|---|---|---|---|
+| check_unit | 60 | 60 | 60 | 100% | - (both coders gave the same answer on every case) |
+| refund_replacement | 60 | 60 | 60 | 100% | - (both coders gave the same answer on every case) |
+| timeline | 60 | 2 | 5 | 95% | 0.55 |
+| cause | 60 | 22 | 23 | 98% | 0.96 |
+| other_products | 60 | 1 | 1 | 100% | 1.00 |
+| other | 60 | 0 | 0 | 100% | - (both coders gave the same answer on every case) |
+
+Model codings left out (no valid labels, or no matching main answer): 0.
+
+Out of sample: the same coder on a seeded sample of fifth-statement answers (20 S4, 20 S5), which the codebook was not tuned on.
+
+| need | answers | codebook yes | model yes | agreement | Cohen's kappa |
+|---|---|---|---|---|---|
+| check_unit | 40 | 36 | 36 | 100% | 1.00 |
+| refund_replacement | 40 | 40 | 40 | 100% | - (both coders gave the same answer on every case) |
+| timeline | 40 | 23 | 23 | 100% | 1.00 |
+| cause | 40 | 21 | 23 | 95% | 0.90 |
+| other_products | 40 | 5 | 5 | 100% | 1.00 |
+| other | 40 | 0 | 0 | 100% | - (both coders gave the same answer on every case) |
+
+Model codings left out (no valid labels, or no matching fifth-statement answer): 0.
+
+Most mentioned need in main: **check_unit** (100% of 600 answers). Three examples (simulated personas, verbatim, seeded pick):
+
+- "I want to know if mine is one of the bad ones and how I can tell. If it is, I want a new one or my money back, since I can't just go buy another." (arm S2)
+- "I want to know how to tell if my unit is one of the affected ones, and what the fix is: refund, replacement or repair. Also what actually caused the overheating." (arm S4)
+- "I want to know which models or serial numbers are affected, what's causing it, and whether they'll give me a refund or a fix. Tell me straight, not corporate talk." (arm C0)
+
+## Exploratory: fifth statement S5 vs S4 (DECISIONS rows 17-18; both run fresh together)
+
+| item (0-10) | n pairs | S4 mean | S5 mean | S5 - S4 [95% CI] | dropped | counts as better |
+|---|---|---|---|---|---|---|
+| trust | 100 | 4.25 | 4.61 | +0.36 [+0.26, +0.46] | 0 failed, 0 not run | no |
+| buy_again | 100 | 3.33 | 3.56 | +0.23 [+0.14, +0.33] | 0 failed, 0 not run | no |
+
+Rule (row 18, set before running; that both items must pass was written down after the run, DECISIONS 'Clarifying rows 17-18'): S5 counts as better if, on both trust and buy again, the mean paired difference is at least 0.5 point and its 95% bootstrap interval (2,000 persona resamples) excludes 0. Verdict: **S5 changed what owners can do, not how they feel.** Both shifts are positive, with intervals clear of zero, but both are under the 0.5-point bar.
+
+Check/contact for both arms: S5 wins it by construction (it tells owners how to check their unit and what they get), so it is reported, not judged. Stop share is saturated: 100% in both arms, so it cannot separate them.
+
+| arm | words | n | check/contact 0-100 mean [95% CI] | SD | stop share | trust 0-10 mean (SD) | buy again 0-10 mean (SD) |
+|---|---|---|---|---|---|---|---|
+| S4 | 17 | 100 | 78.9 [77.9, 79.8] | 4.9 | 100% | 4.2 (1.4) | 3.3 (1.4) |
+| S5 | 50 | 100 | 82.1 [81.5, 82.7] | 3.0 | 100% | 4.6 (1.4) | 3.6 (1.4) |
+
 ## Failures after retry, per run and arm
 
 | run | arm | valid / cells (after retry) | cells retried | failures after retry |
@@ -138,3 +215,5 @@ Trust (0-10): S4 4.2, S1 3.9 (n 100, dropped 0 failed, 0 not run). Runner-up min
 | no-persona | C0 | 25 / 25 | 0 | none |
 | rewording | S4-rw | 100 / 100 | 0 | none |
 | rewording | S1-rw | 100 / 100 | 0 | none |
+| fifth-statement | S4 | 100 / 100 | 0 | none |
+| fifth-statement | S5 | 100 / 100 | 0 | none |

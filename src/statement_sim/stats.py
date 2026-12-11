@@ -119,6 +119,22 @@ def mean_interval(
     return Shift(mean=float(values.mean()), low=low, high=high)
 
 
+def cohen_kappa(a: NDArray[np.bool_], b: NDArray[np.bool_]) -> float | None:
+    """Cohen's kappa for two coders' yes/no labels on the same items: (observed - chance) / (1 - chance).
+
+    Chance agreement comes from each coder's own yes rate. It is 1 exactly when both coders give
+    the same answer on every case, where kappa is undefined, so we return None rather then a number.
+    """
+    if a.shape != b.shape or a.ndim != 1 or a.size == 0:
+        raise ValueError(f"kappa needs two equal, non-empty 1-D label arrays, got {a.shape} and {b.shape}")
+    if np.unique(np.concatenate([a, b])).size == 1:
+        return None
+    observed = float((a == b).mean())
+    yes_a, yes_b = float(a.mean()), float(b.mean())
+    chance = yes_a * yes_b + (1 - yes_a) * (1 - yes_b)
+    return (observed - chance) / (1 - chance)
+
+
 def answer_spread(scores: Scores) -> Scores:
     """Per arm: sample SD (ddof=1) across personas of each persona's mean answer.
 

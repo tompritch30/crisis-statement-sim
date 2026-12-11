@@ -125,3 +125,12 @@ Verdict: **carry on**. The recall moves people and the wording barely does: once
 | 19 | How results are shown | Noise rule first, rank stability second. Add a histogram of the primary scores so the round-number clustering is visible. | Lead with rank stability | Rank stability looks strong only because the model is so consistent. |
 
 S5 text (frozen before running): "We're recalling the affected units and halting shipments today. You can check whether your unit is affected by entering its serial number on our website or calling our helpline, and every affected owner can choose a full refund or a free replacement. We're also checking whether other models are affected."
+
+### Clarifying rows 17-18 (11 Dec, after the fifth-statement run and the step 4 review)
+
+Written after the run was seen. Neither item passed, so neither reading below changes the verdict.
+
+| Point | Reading used | Why |
+|---|---|---|
+| Row 18, "better" | S5 counts as better only if both trust and buy-again pass: mean S5 minus S4 at least 0.5 point and the 95% interval's lower end above 0. If only one passes, the verdict is mixed and names each item. | Row 18 judges on trust and buy-again together. With the mean at 0.5 or more, "excludes 0" can only mean the lower end is above 0. |
+| Run size | S4 and S5 run fresh together in one run (`fifth-statement`), 100 personas x 1 call each. PREREG "After the run" said 100 personas x 2 calls against the best statement. | Comparing within one run keeps run-to-run differences out (S4 gets new calls, not main's). A second call per persona would measure call-to-call noise, which rule 3 already measures. |

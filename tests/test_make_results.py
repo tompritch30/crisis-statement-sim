@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from scripts.make_results import NOT_ENOUGH, NOT_RUN, STOPPED_EXIT, build, find_leaks, load, main
+from statement_sim.needs import NEEDS, ModelCoding, NeedLabels
 from statement_sim.runner import Record
 from tests.test_analysis import record
 
@@ -90,6 +91,14 @@ def test_partial_main_from_pilot_replies_reports_what_exists_and_marks_it_provis
     assert NOT_RUN in markdown
     assert NOT_ENOUGH in markdown  # main has started, but S1-S3 are empty, so no ranking
     assert (out / "primary_by_statement.png").stat().st_size > 0
+    assert (out / "primary_histogram.png").stat().st_size > 0
+    openers = ("I want to know", "I'd want to know", "I'd like to know", "Tell me", "Which")
+    assert numbers["needs.main.echo_openers"] == sum(
+        r["answer"]["still_want"].startswith(openers) for r in stored
+    )
+    assert numbers["main.primary.share_multiple_of_5"] == pytest.approx(
+        sum(r["answer"]["check_or_contact"] % 5 == 0 for r in stored) / len(stored), abs=1e-4
+    )
 
 
 def _write(path: Path, records: list[Record]) -> None:
@@ -101,6 +110,25 @@ def _write(path: Path, records: list[Record]) -> None:
 
 
 MAIN_BASE = {"S1": 75, "S2": 70, "S3": 65, "S4": 80, "C0": 60, "N": 50}
+# Every persona wants the cause; even ones also want to check their unit, odd ones a refund. So the
+# top need is cause, which is not first in the codebook's order.
+WANT = ("How do I check if mine is affected? What caused it?", "What caused it? Refund please.")
+
+
+def _coding(key: str, text: str, needs: set[str]) -> str:
+    labels = NeedLabels(**{need: need in needs for need in NEEDS})
+    return ModelCoding(
+        key=key,
+        still_want=text,
+        requested_model="m",
+        served_model="m",
+        stop_reason="tool_use",
+        raw_text=labels.model_dump_json(),
+        labels=labels,
+        input_tokens=0,
+        output_tokens=0,
+        cost_usd=None,
+    ).model_dump_json()
 
 
 def _synthetic_runs(raw: Path, main_base: dict[str, int]) -> None:
@@ -108,8 +136,31 @@ def _synthetic_runs(raw: Path, main_base: dict[str, int]) -> None:
     trust = {"S4": 3, "S1": 5}
     _write(
         raw / "main.jsonl",
-        [record(a, p, b + p % 5, trust=trust.get(a, 4)) for a, b in main_base.items() for p in range(100)],
+        [
+            record(a, p, b + p % 5, trust=trust.get(a, 4), still_want=WANT[p % 2])
+            for a, b in main_base.items()
+            for p in range(100)
+        ],
     )
+    # S5 is one trust point above S4 for every persona and level on buy again.
+    _write(
+        raw / "fifth-statement.jsonl",
+        [record("S4", p, 80, trust=3, buy_again=5) for p in range(100)]
+        + [record("S5", p, 90, trust=4, buy_again=5) for p in range(100)],
+    )
+    # check_unit: codebook yes, no, yes, no; model yes, no, no, no (see the test). The last line
+    # codes a text that is not the main answer, so it is left out.
+    lines = [
+        _coding("S1/0/0", WANT[0], {"check_unit", "cause"}),
+        _coding("S1/1/0", WANT[1], {"cause", "refund_replacement"}),
+        _coding("S1/2/0", WANT[0], {"cause"}),
+        _coding("S1/3/0", WANT[1], {"cause", "refund_replacement"}),
+        _coding("S1/4/0", "something else", {"other"}),
+    ]
+    (raw / "needs-check.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    # Held out: fifth-statement answers are all "Refund."; the model says refund on S4, other on S5.
+    holdout = [_coding("S4/0/0", "Refund.", {"refund_replacement"}), _coding("S5/0/0", "Refund.", {"other"})]
+    (raw / "needs-check-holdout.jsonl").write_text("\n".join(holdout) + "\n", encoding="utf-8")
     _write(
         raw / "retest.jsonl",
         [
@@ -166,6 +217,38 @@ def test_a_full_synthetic_study_reaches_every_rule(tmp_path: Path) -> None:
     ]
     assert numbers["subgroup.respondent age.65+.S4.n"] == sum(age >= 65 for age in ages)
 
+    # Needs (row 16): half the 600 main answers are each WANT.
+    assert numbers["needs.main.all.n"] == 600
+    assert numbers["needs.main.all.check_unit"] == 0.5
+    assert numbers["needs.main.all.cause"] == 1.0
+    assert numbers["needs.main.S4.refund_replacement"] == 0.5
+    assert numbers["needs.main.all.other"] == 0.0
+    assert numbers["needs.top"] == "cause"
+    assert numbers["needs.fifth-statement.S5.n"] == 100
+    assert "needs.fifth-statement.all.n" not in numbers  # no pooled row for the two S5-comparison arms
+    # Agreement 3/4, chance .5*.25 + .5*.75 = .5, kappa (.75 - .5) / .5; the mismatched line is left out.
+    assert numbers["needs.agreement.check_unit.n"] == 4
+    assert numbers["needs.agreement.check_unit.agreement"] == 0.75
+    assert numbers["needs.agreement.check_unit.kappa"] == pytest.approx(0.5)
+    assert numbers["needs.agreement.refund_replacement.kappa"] == pytest.approx(1.0)
+    assert numbers["needs.agreement.cause.kappa"] is None  # both coders yes on all four: undefined
+    assert numbers["needs.agreement.timeline.kappa"] is None
+    # Held out, refund: codebook yes, yes; model yes, no. Agree 1/2, chance 1*.5 + 0*.5 = .5, kappa 0.
+    assert numbers["needs.holdout_agreement.refund_replacement.n"] == 2
+    assert numbers["needs.holdout_agreement.refund_replacement.agreement"] == 0.5
+    assert numbers["needs.holdout_agreement.refund_replacement.kappa"] == pytest.approx(0.0)
+
+    # S5 (row 18): trust +1 for everyone, buy again level.
+    assert numbers["fifth.trust.diff"] == pytest.approx(1.0)
+    assert (numbers["fifth.trust.better"], numbers["fifth.buy_again.better"]) == (True, False)
+    assert str(numbers["fifth.verdict"]).startswith("S5 counts as better on trust;")
+    assert numbers["fifth-statement.S5.primary.mean"] == pytest.approx(90.0)
+
+    # Row 19: under rules 2 and 4 the noise-rule call comes before rank stability.
+    for title in ("## Rule 2", "## Rule 4"):
+        section = markdown.split(title, 1)[1].split("\n## ", 1)[0]
+        assert section.index("noise threshold of") < section.index("Rank stability")
+
 
 def test_rule_7_failing_stops_the_report_after_rule_7_and_exits_non_zero(tmp_path: Path) -> None:
     raw, out = tmp_path / "raw", tmp_path / "out"
@@ -176,6 +259,7 @@ def test_rule_7_failing_stops_the_report_after_rule_7_and_exits_non_zero(tmp_pat
     assert numbers["rule7.passes"] is False
     assert {k.split(".")[0] for k in numbers} == {"runs", "words", "rule7"}
     assert not (out / "primary_by_statement.png").exists()
+    assert not (out / "primary_histogram.png").exists()
 
 
 def test_results_refuse_to_write_when_a_raw_file_leaks(tmp_path: Path) -> None:

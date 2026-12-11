@@ -3,7 +3,14 @@
 import numpy as np
 import pytest
 
-from statement_sim.stats import answer_spread, mean_interval, rank_first, repeat_agreement, shift_vs_control
+from statement_sim.stats import (
+    answer_spread,
+    cohen_kappa,
+    mean_interval,
+    rank_first,
+    repeat_agreement,
+    shift_vs_control,
+)
 
 
 def grid(rows: list[list[list[float]]]) -> np.ndarray:
@@ -133,3 +140,38 @@ def test_mean_interval_matches_the_enumerated_resamples() -> None:
 def test_mean_interval_rejects_missing_scores() -> None:
     with pytest.raises(ValueError, match="finite"):
         mean_interval(np.array([1.0, np.nan]), rng())
+
+
+# --- cohen_kappa ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("a", "b", "expected"),
+    [
+        # Agree 3/4; yes rates .5 and .25, chance .5*.25 + .5*.75 = .5; (.75 - .5) / .5.
+        ([1, 1, 0, 0], [1, 0, 0, 0], 0.5),
+        # Never agree, chance .5: (0 - .5) / .5.
+        ([1, 0], [0, 1], -1.0),
+        ([1, 0, 1], [1, 0, 1], 1.0),
+        # Agree 4/6; yes rates 3/6 and 3/6, chance .5; (2/3 - .5) / .5 = 1/3.
+        ([1, 1, 1, 0, 0, 0], [1, 1, 0, 1, 0, 0], 1 / 3),
+        # One coder constant: agree 2/4; chance 1*.5 + 0*.5 = .5; (.5 - .5) / .5 = 0.
+        ([1, 1, 1, 1], [1, 0, 1, 0], 0.0),
+        # Opposite constants: agree 0; chance 1*0 + 0*1 = 0; (0 - 0) / 1 = 0.
+        ([1, 1, 1], [0, 0, 0], 0.0),
+    ],
+)
+def test_kappa_matches_hand_worked_values(a: list[int], b: list[int], expected: float) -> None:
+    kappa = cohen_kappa(np.array(a, dtype=bool), np.array(b, dtype=bool))
+    assert kappa == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("value", [True, False])
+def test_kappa_is_undefined_when_both_coders_give_the_same_answer_on_every_case(value: bool) -> None:
+    labels = np.full(5, value, dtype=bool)
+    assert cohen_kappa(labels, labels.copy()) is None
+
+
+def test_kappa_refuses_unequal_label_arrays() -> None:
+    with pytest.raises(ValueError, match="equal"):
+        cohen_kappa(np.ones(3, dtype=bool), np.ones(4, dtype=bool))

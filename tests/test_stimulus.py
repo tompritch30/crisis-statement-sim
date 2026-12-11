@@ -1,8 +1,12 @@
+import re
+from pathlib import Path
+
 import pytest
 
 from statement_sim.responses import Action, Answer
-from statement_sim.stimulus import ARMS, RECALL_ARMS, REWORDED_ARMS, build_prompt, option_order
+from statement_sim.stimulus import ARMS, FIFTH_ARMS, RECALL_ARMS, REWORDED_ARMS, build_prompt, option_order
 
+DECISIONS = Path(__file__).resolve().parents[1] / "docs" / "DECISIONS.md"
 PERSON = "I'm 52. I live in a mobile home in a rural area."
 MAIN = {arm.id: arm for arm in ARMS}
 
@@ -122,3 +126,18 @@ def test_reworded_arms_keep_the_main_frame_and_change_only_the_statement() -> No
         prompt = build_prompt(PERSON, arm, persona_id=0)
         assert (prompt.system_prefix, prompt.system) == (reference.system_prefix, reference.system)
         assert prompt.user == reference.user.replace(ARMS[0].statement, arm.statement)
+
+
+def test_the_fifth_statement_is_the_frozen_text_and_adds_to_s4_without_changing_it() -> None:
+    # The independent source is the text frozen in DECISIONS.md before the run (row 17).
+    frozen = re.search(r'S5 text \(frozen before running\): "(.+)"', DECISIONS.read_text(encoding="utf-8"))
+    assert frozen is not None
+    (s5,) = FIFTH_ARMS
+    assert (s5.id, s5.statement, s5.recall_announced) == ("S5", frozen.group(1), False)
+    first, second = MAIN["S4"].statement.split(". ", 1)
+    assert s5.statement.startswith(first + ".")
+    assert s5.statement.endswith(second)
+    reference = build_prompt(PERSON, MAIN["S4"], persona_id=0)
+    assert build_prompt(PERSON, s5, persona_id=0).user == reference.user.replace(
+        MAIN["S4"].statement, s5.statement
+    )

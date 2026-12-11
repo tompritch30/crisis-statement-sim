@@ -19,7 +19,7 @@ import numpy as np
 from statement_sim.llm import DEFAULT_USAGE_LOG, CachedBackend, ClaudeCliBackend, Effort
 from statement_sim.personas import Persona
 from statement_sim.runner import Cell, run_cells
-from statement_sim.stimulus import ARMS, RECALL_ARMS, REWORDED_ARMS
+from statement_sim.stimulus import ARMS, FIFTH_ARMS, RECALL_ARMS, REWORDED_ARMS
 
 PERSONAS = Path("data/personas.jsonl")
 RESULTS = Path("results/raw")
@@ -68,6 +68,8 @@ RUNS: dict[str, RunSpec] = {
         _MAIN, arm_ids=("S1", "S2", "S3", "S4", "C0"), persona_ids=None, call_indices=tuple(range(25))
     ),
     "rewording": replace(_MAIN, arm_ids=("S4-rw", "S1-rw")),
+    # A new run name, so S4 gets fresh calls alongside S5 instead of main's (DECISIONS row 17).
+    "fifth-statement": replace(_MAIN, arm_ids=("S4", "S5")),
 }
 
 
@@ -75,7 +77,7 @@ def ordered_cells(name: str, personas: list[Persona]) -> list[Cell]:
     """The run's cells in a fixed shuffled order seeded by the run name, not arm by arm,
     so a run that stops and resumes later cannot line arms up with time of day."""
     spec = RUNS[name]
-    arms = {arm.id: arm for arm in (*ARMS, *RECALL_ARMS, *REWORDED_ARMS)}
+    arms = {arm.id: arm for arm in (*ARMS, *RECALL_ARMS, *REWORDED_ARMS, *FIFTH_ARMS)}
     by_id = {p.persona_id: p for p in personas}
     chosen: tuple[Persona | None, ...] = (
         (None,) if spec.persona_ids is None else tuple(by_id[pid] for pid in spec.persona_ids)

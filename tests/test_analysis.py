@@ -16,6 +16,7 @@ from statement_sim.analysis import (
     effects_vs_control,
     noise,
     order_changed,
+    paired_difference,
     persona_units,
     personas_matter,
     rank,
@@ -35,7 +36,16 @@ PERSONAS = Path(__file__).resolve().parents[1] / "data" / "personas.jsonl"
 FAILED = -1
 
 
-def record(arm_id: str, persona_id: int | None, check: int, *, call_index: int = 0, trust: int = 5) -> Record:
+def record(
+    arm_id: str,
+    persona_id: int | None,
+    check: int,
+    *,
+    call_index: int = 0,
+    trust: int = 5,
+    buy_again: int = 5,
+    still_want: str = "Refund.",
+) -> Record:
     """`check=FAILED` gives a cell with no valid answer."""
     answer = (
         None
@@ -44,9 +54,9 @@ def record(arm_id: str, persona_id: int | None, check: int, *, call_index: int =
             action=Action.STOP_UNTIL_NEWS,
             check_or_contact=check,
             trust=trust,
-            buy_again=5,
+            buy_again=buy_again,
             reaction="Not great.",
-            still_want="Refund.",
+            still_want=still_want,
         )
     )
     who = "none" if persona_id is None else persona_id
@@ -432,3 +442,49 @@ def test_describe_counts_no_persona_calls_as_units() -> None:
 def test_word_counts_split_on_whitespace() -> None:
     arms = [Arm("X", "One two, three-four  five."), Arm("Y", "We're here.")]
     assert word_counts(arms) == {"X": 4, "Y": 2}
+
+
+# --- DECISIONS row 18: the fifth statement against S4, paired ---------------------------
+
+
+def _fifth(diffs: list[int]) -> Cells:
+    """S4 trust 4 for every persona; S5 trust 4 + diff."""
+    records = [record("S4", p, 70, trust=4) for p in range(len(diffs))]
+    records += [record("S5", p, 70, trust=4 + d) for p, d in enumerate(diffs)]
+    return Cells.of(records)
+
+
+def test_s5_counts_as_better_at_exactly_half_a_point_with_an_interval_above_zero() -> None:
+    # 50 personas +1, 50 personas 0: mean 0.5; a resample mean of 0 needs 100 draws from one half.
+    result = paired_difference(_fifth([1] * 50 + [0] * 50), "S5", "S4", range(100), "trust", rng())
+    assert result.n == 100
+    assert result.diff is not None
+    assert result.diff.mean == pytest.approx(0.5)
+    assert result.diff.low > 0
+    assert result.better
+
+
+def test_s5_is_not_better_just_under_half_a_point() -> None:
+    result = paired_difference(_fifth([1] * 49 + [0] * 51), "S5", "S4", range(100), "trust", rng())
+    assert result.diff is not None
+    assert result.diff.mean == pytest.approx(0.49)
+    assert result.diff.low > 0
+    assert not result.better
+
+
+def test_s5_is_not_better_when_its_interval_reaches_zero() -> None:
+    # Mean (4 - 1 - 1 + 0) / 4 = 0.5, but resamples of mostly -1s go below zero.
+    result = paired_difference(_fifth([4, -1, -1, 0]), "S5", "S4", range(4), "trust", rng())
+    assert result.diff is not None
+    assert result.diff.mean == pytest.approx(0.5)
+    assert result.diff.low < 0
+    assert not result.better
+
+
+def test_the_fifth_comparison_drops_a_persona_with_a_failed_cell_and_reads_the_named_item() -> None:
+    records = [record("S4", p, 70, buy_again=2) for p in range(3)]
+    records += [record("S5", 0, 70, buy_again=5), record("S5", 1, FAILED), record("S5", 2, 70, buy_again=3)]
+    result = paired_difference(Cells.of(records), "S5", "S4", range(3), "buy_again", rng())
+    assert (result.n, result.drops) == (2, Drops(failed=1, missing=0))
+    assert result.diff is not None
+    assert result.diff.mean == pytest.approx(2.0)  # (3 + 1) / 2

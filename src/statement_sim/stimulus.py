@@ -66,6 +66,18 @@ REWORDED_ARMS: tuple[Arm, ...] = (
     ),
 )
 
+# DECISIONS rows 17-18: S4 plus how to check your unit and what affected owners get, the need the
+# free text asked for most. Frozen in docs/DECISIONS.md before any fifth-statement call.
+FIFTH_ARMS: tuple[Arm, ...] = (
+    Arm(
+        "S5",
+        "We're recalling the affected units and halting shipments today. You can check whether your "
+        "unit is affected by entering its serial number on our website or calling our helpline, and "
+        "every affected owner can choose a full refund or a free replacement. We're also checking "
+        "whether other models are affected.",
+    ),
+)
+
 # The no-persona baseline (PLAN check 3): the same frame and questions with no survey facts,
 # to show whether the personas change the answers at all.
 NO_PERSONA = "I'm a US adult who owns this air fryer."

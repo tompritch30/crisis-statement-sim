@@ -28,6 +28,7 @@ NOISE_PAIRS = len(STATEMENTS) * len(NOISE_PERSONAS)  # 120: fewer and rule 3 mak
 MEAN_TOLERANCE, SD_TOLERANCE = 3.0, 2.0  # PREREG rule 6
 TRUST_TRADEOFF = 1.0  # PREREG rule 8, points on the 0-10 trust item
 INDICATIVE_BELOW = 30  # PREREG subgroups: groups under 30 personas are indicative
+FIFTH_BETTER = 0.5  # DECISIONS row 18: points on the 0-10 trust and buy-again items
 
 Stability = Literal["stable", "leaning", "too close to call"]
 Item = Literal["check_or_contact", "trust", "buy_again"]
@@ -460,6 +461,37 @@ def trust_tradeoff(cells: Cells, ranking: Ranking, persona_ids: Sequence[int]) -
         paired.drops,
         trails > TRUST_TRADEOFF,
     )
+
+
+@dataclass(frozen=True)
+class PairedDifference:
+    """DECISIONS row 18: one item (0-10) of `arm_id` minus `base_id`, paired by persona.
+
+    `better`: the mean difference is at least 0.5 point and its 95% interval excludes 0."""
+
+    arm_id: str
+    base_id: str
+    item: Item
+    n: int
+    drops: Drops
+    diff: Shift | None  # None if no persona has both cells
+    better: bool
+
+
+def paired_difference(
+    cells: Cells,
+    arm_id: str,
+    base_id: str,
+    persona_ids: Iterable[int],
+    item: Item,
+    rng: np.random.Generator,
+) -> PairedDifference:
+    paired = _paired(cells, (arm_id, base_id), persona_ids, item)
+    diff = None
+    if paired.persona_ids:
+        diff = mean_interval(paired.values[:, 0] - paired.values[:, 1], rng, N_RESAMPLES)
+    better = diff is not None and diff.mean >= FIFTH_BETTER and diff.low > 0
+    return PairedDifference(arm_id, base_id, item, len(paired.persona_ids), paired.drops, diff, better)
 
 
 @dataclass(frozen=True)
