@@ -152,3 +152,6 @@ Newest at the bottom. One dated entry per working session: who, what, decisions,
 
 ### 2026-12-11 lead: line endings
 - `chore: normalise line endings` adds `.gitattributes` (LF) and re-commits `docs/PREREG.md` and `src/statement_sim/analysis.py` with LF only; `git diff --ignore-cr-at-eol` on that commit is empty, so PREREG's content is unchanged. That commit skipped the pre-commit hook (`LEFTHOOK=0`) because the working tree held uncommitted step-4 work; the same gates were run on the next commit. Process slip, recorded rather than hidden.
+
+### 2026-12-11 lead: CI red since step 3
+- GitHub CI failed from `feat: analysis and results per pre-registration` onwards while local gates passed: the leak gate's user-name pattern matched "runner-up" in RESULTS.md because the CI user is `runner`. Removed the user-name pattern (home and temp paths already catch where a name could leak) and its tests. Lesson: check the CI run after every push, not only local hooks.

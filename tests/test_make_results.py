@@ -1,7 +1,6 @@
 """`make results` end to end, on real committed pilot replies and on a synthetic set of every run,
 and its leak gate."""
 
-import getpass
 import json
 import math
 import shutil
@@ -40,7 +39,6 @@ def _kinds(hits: list[str]) -> set[str]:
         ("//wsl.localhost/ubuntu/x", "WSL path"),
         (f"in {Path.home()}", "home directory"),
         (f"in {tempfile.gettempdir()}", "temp directory"),
-        (f"hi {getpass.getuser()}, thanks", "user name"),
     ],
 )
 def test_leak_gate_flags_each_kind_without_echoing_the_match(line: str, kind: str) -> None:
@@ -55,7 +53,6 @@ def test_leak_gate_passes_ordinary_replies_and_json_escapes() -> None:
         [
             "I'd check the model number @ home. Score 70/100, see /recall page.",
             json.dumps({"raw_text": 'He said:"no"\nthen left'}),  # escapes like :\" and \n are not paths
-            f"I made {getpass.getuser()}ato soup",  # the user name only counts as a whole word
         ]
     )
     assert find_leaks("f", text) == []

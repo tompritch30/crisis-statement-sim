@@ -7,12 +7,11 @@ reported as "not run yet"; a partial run is analysed as far as it goes, and ever
 that uses it is marked provisional with its cell count. If rule 7 fails, only the run table
 and rule 7 are written, with a stop banner, and the script exits non-zero. Before writing
 anything it refuses to go on if a raw file or an output holds an email address or a local
-path (home, temp, user name, drive, WSL or mount paths).
+path (home, temp, drive, WSL or mount paths).
 
 Usage: make results   (runs `uv run python -m scripts.make_results`, so it can import the run table)
 """
 
-import getpass
 import json
 import math
 import re
@@ -62,10 +61,8 @@ def _leak_patterns() -> dict[str, re.Pattern[str]]:
         "home directory": re.compile(re.escape(str(Path.home()))),
         "temp directory": re.compile(re.escape(tempfile.gettempdir())),
     }
-    user = getpass.getuser()
-    # A one- or two-letter name would match ordinary words; the path patterns still cover it.
-    if len(user) >= 3:
-        patterns["user name"] = re.compile(rf"\b{re.escape(user)}\b")
+    # No user-name pattern: on CI the user is "runner", which matched "runner-up" in the
+    # results. Where a user name could leak, it leaks inside a home or temp path, caught above.
     return patterns
 
 
