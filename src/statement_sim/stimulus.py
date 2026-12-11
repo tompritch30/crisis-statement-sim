@@ -51,6 +51,20 @@ ARMS: tuple[Arm, ...] = (
 RECALL_ARMS: tuple[Arm, ...] = tuple(
     Arm(f"{arm.id}-recall", arm.statement, recall_announced=True) for arm in ARMS[:4]
 )
+# PREREG rule 5: main's top two (S4, S1), each reworded once keeping the meaning. Frozen in
+# docs/DECISIONS.md ("Rewording texts") after `main` and before any rewording call.
+REWORDED_ARMS: tuple[Arm, ...] = (
+    Arm(
+        "S4-rw",
+        "As of today we're recalling the units that may be affected and have stopped shipping them. "
+        "We're also looking at whether any of our other models have the same problem.",
+    ),
+    Arm(
+        "S1-rw",
+        "Our customers relied on us for a safe product. We didn't deliver that, and it's on me to make "
+        "sure we respond properly and put it right.",
+    ),
+)
 
 # The no-persona baseline (PLAN check 3): the same frame and questions with no survey facts,
 # to show whether the personas change the answers at all.

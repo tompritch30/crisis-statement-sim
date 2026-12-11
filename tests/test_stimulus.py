@@ -1,7 +1,7 @@
 import pytest
 
 from statement_sim.responses import Action, Answer
-from statement_sim.stimulus import ARMS, RECALL_ARMS, build_prompt, option_order
+from statement_sim.stimulus import ARMS, RECALL_ARMS, REWORDED_ARMS, build_prompt, option_order
 
 PERSON = "I'm 52. I live in a mobile home in a rural area."
 MAIN = {arm.id: arm for arm in ARMS}
@@ -110,3 +110,15 @@ def test_free_text_first_moves_only_the_gut_reaction_to_the_front() -> None:
     assert default[0] == "action"
     assert free_first[0] == "reaction"
     assert [k for k in free_first if k != "reaction"] == [k for k in default if k != "reaction"]
+
+
+def test_reworded_arms_keep_the_main_frame_and_change_only_the_statement() -> None:
+    reference = build_prompt(PERSON, ARMS[0], persona_id=0)
+    assert not {arm.id for arm in REWORDED_ARMS} & set(MAIN)
+    for arm in REWORDED_ARMS:
+        original = MAIN[arm.id.removesuffix("-rw")]
+        assert not arm.recall_announced
+        assert arm.statement != original.statement
+        prompt = build_prompt(PERSON, arm, persona_id=0)
+        assert (prompt.system_prefix, prompt.system) == (reference.system_prefix, reference.system)
+        assert prompt.user == reference.user.replace(ARMS[0].statement, arm.statement)

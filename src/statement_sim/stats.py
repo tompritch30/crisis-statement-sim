@@ -33,7 +33,9 @@ class RankCheck:
 
 @dataclass(frozen=True)
 class Shift:
-    """Mean per-persona difference of an arm from the control arm, with a bootstrap interval."""
+    """A mean with a percentile bootstrap interval over persona resamples: of an arm's
+    per-persona difference from the control (`shift_vs_control`), or of one score per persona
+    (`mean_interval`)."""
 
     mean: float
     low: float
@@ -105,6 +107,16 @@ def shift_vs_control(
         low, high = _interval(boot[:, arm], ci)
         shifts.append(Shift(mean=float(diffs[:, arm].mean()), low=low, high=high))
     return shifts
+
+
+def mean_interval(
+    values: Scores, rng: np.random.Generator, n_resamples: int = 4000, ci: float = 0.95
+) -> Shift:
+    """Mean of one score per persona, with a percentile bootstrap interval over persona resamples."""
+    if values.ndim != 1 or values.size == 0 or not np.isfinite(values).all():
+        raise ValueError(f"values must be a non-empty finite 1-D array, got shape {values.shape}")
+    low, high = _interval(_resampled_means(values, rng, n_resamples), ci)
+    return Shift(mean=float(values.mean()), low=low, high=high)
 
 
 def answer_spread(scores: Scores) -> Scores:

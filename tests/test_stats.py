@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from statement_sim.stats import answer_spread, rank_first, repeat_agreement, shift_vs_control
+from statement_sim.stats import answer_spread, mean_interval, rank_first, repeat_agreement, shift_vs_control
 
 
 def grid(rows: list[list[list[float]]]) -> np.ndarray:
@@ -113,3 +113,23 @@ def test_repeat_agreement_needs_at_least_two_repeats() -> None:
 def test_malformed_score_grids_are_rejected(bad: np.ndarray) -> None:
     with pytest.raises(ValueError, match="scores"):
         rank_first(bad, rng())
+
+
+# --- mean_interval ---------------------------------------------------------------
+
+
+def test_mean_interval_of_equal_scores_has_no_width() -> None:
+    estimate = mean_interval(np.array([70.0, 70.0, 70.0]), rng())
+    assert (estimate.mean, estimate.low, estimate.high) == pytest.approx((70.0, 70.0, 70.0))
+
+
+def test_mean_interval_matches_the_enumerated_resamples() -> None:
+    # Scores [0, 2]: resample means 0, 1, 1, 2 with chances 1/4, 1/2, 1/4,
+    # so the 2.5th and 97.5th percentiles are 0 and 2.
+    estimate = mean_interval(np.array([0.0, 2.0]), rng(), n_resamples=8000)
+    assert (estimate.mean, estimate.low, estimate.high) == pytest.approx((1.0, 0.0, 2.0))
+
+
+def test_mean_interval_rejects_missing_scores() -> None:
+    with pytest.raises(ValueError, match="finite"):
+        mean_interval(np.array([1.0, np.nan]), rng())

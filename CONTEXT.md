@@ -3,6 +3,7 @@
 Use these words in code, tests and docs.
 
 - **Persona**: one simulated audience member the model role-plays, identified by `persona_id` (0-99, the order households were drawn). It is a RECS 2024 household that uses an air fryer weekly (successive weighted draws without replacement, approximately proportional to `NWEIGHT` at n/N = 100/7,134 = 1.4%), plus an assigned trust in big business (high/low, half each within every age band), rendered as a short first-person text from survey facts only. Source row: `DOEID`.
+- **Respondent age**: the age of the RECS respondent (`HHAGE_PUB`), the person the persona speaks as. The age subgroup (65+ vs under 65) uses it; PREREG calls it "householder", but it is not necessarily the oldest person in the home.
 - **Statement**: one of the four CEO crisis statements about the air fryer fires, the thing being tested.
 - **Arm**: one condition a persona is exposed to: an id, the statement text, and whether the incident facts say a recall has been announced. Arms are data (`stimulus.ARMS`, `stimulus.RECALL_ARMS`); a new run adds arms. Arm ids never reach the model.
 - **Control arm**: `C0`, the holding statement ("We're aware of the reports and are looking into them."). Shift = arm minus `C0`, per persona. `N` (deny/minimise) is a sanity arm that should come last, not a control.
