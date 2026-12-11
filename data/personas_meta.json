@@ -1,0 +1,118 @@
+{
+  "source_url": "https://www.eia.gov/consumption/residential/data/2024/csv/recs2024_public_v1.csv",
+  "csv_sha256": "fcd377ca9c7903410799de4861d65f19f2162b05a6798f2de2f25239e12b40d3",
+  "seed": 71904,
+  "frame_rows": 7134,
+  "sampled": 100,
+  "columns": {
+    "DOEID": {
+      "description": "Unique identifier for each respondent",
+      "labels": {}
+    },
+    "NWEIGHT": {
+      "description": "Final Analysis Weight",
+      "labels": {}
+    },
+    "AIRFRYER": {
+      "description": "Air fryer used at least once per week",
+      "labels": {
+        "1": "yes",
+        "0": "no"
+      }
+    },
+    "HHAGE_PUB": {
+      "description": "Respondent age, top coded (18-90)",
+      "labels": {}
+    },
+    "NHSLDMEM_PUB": {
+      "description": "Number of household members",
+      "labels": {}
+    },
+    "NUMCHILD_PUB": {
+      "description": "Number of household members age 17 or younger, top coded (0-4)",
+      "labels": {}
+    },
+    "MONEYPY": {
+      "description": "Annual gross household income for the past year",
+      "labels": {
+        "1": "less than $10,000",
+        "2": "$10,000 to $12,499",
+        "3": "$12,500 to $14,999",
+        "4": "$15,000 to $19,999",
+        "5": "$20,000 to $24,999",
+        "6": "$25,000 to $29,999",
+        "7": "$30,000 to $34,999",
+        "8": "$35,000 to $39,999",
+        "9": "$40,000 to $49,999",
+        "10": "$50,000 to $59,999",
+        "11": "$60,000 to $74,999",
+        "12": "$75,000 to $99,999",
+        "13": "$100,000 to $149,999",
+        "14": "$150,000 to $199,999",
+        "15": "$200,000 or more"
+      }
+    },
+    "REGIONC": {
+      "description": "Census Region",
+      "labels": {
+        "NORTHEAST": "Northeast",
+        "MIDWEST": "Midwest",
+        "SOUTH": "South",
+        "WEST": "West"
+      }
+    },
+    "UATYP20": {
+      "description": "2020 Census Urban Type Code",
+      "labels": {
+        "U": "urban",
+        "R": "rural"
+      }
+    },
+    "KOWNRENT": {
+      "description": "Own or rent",
+      "labels": {
+        "1": "own",
+        "2": "rent",
+        "3": "occupied without payment of rent"
+      }
+    },
+    "EDUCATION": {
+      "description": "Highest education completed by respondent",
+      "labels": {
+        "1": "less than a high school diploma or GED",
+        "2": "a high school diploma or GED",
+        "3": "some college or an associate's degree",
+        "4": "a bachelor's degree",
+        "5": "a master's, professional or doctoral degree"
+      }
+    },
+    "HOUSEHOLDER_RACE": {
+      "description": "Householder (respondent) race, derived from individual race variables",
+      "labels": {
+        "1": "White",
+        "2": "Black or African American",
+        "3": "American Indian or Alaska Native",
+        "4": "Asian",
+        "5": "Native Hawaiian or Other Pacific Islander",
+        "6": "two or more races"
+      }
+    },
+    "SDESCENT": {
+      "description": "Respondent is Hispanic or Latino",
+      "labels": {
+        "1": "yes",
+        "0": "no"
+      }
+    },
+    "TYPEHUQ": {
+      "description": "Type of housing unit",
+      "labels": {
+        "1": "mobile home",
+        "2": "detached single-family house",
+        "3": "townhouse, row house or duplex",
+        "4": "apartment in a building with 2 to 4 units",
+        "5": "apartment in a building with 5 or more units"
+      }
+    }
+  }
+}

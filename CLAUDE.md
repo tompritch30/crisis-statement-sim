@@ -18,9 +18,15 @@ uv run lefthook run pre-commit    # the full local gate
 ## Layout
 
 - `src/statement_sim/llm.py`: the `Backend` seam (`complete(CompletionRequest) -> Completion`), `ClaudeCliBackend`, `AnthropicApiBackend`, `CachedBackend`.
+- `src/statement_sim/personas.py`: RECS 2024 loader, weighted sample, trust assignment, persona text, sample-vs-RECS table.
+- `src/statement_sim/stimulus.py`: arms, the shared frame, questions and reply schema (`build_prompt`).
+- `src/statement_sim/responses.py`: `Answer`, `Action`, typed `Failure`, strict `parse_reply`.
+- `src/statement_sim/runner.py`: runs cells with bounded concurrency, retries once, appends every call to `results/raw/<run>.jsonl`, resumes.
 - `src/statement_sim/stats.py`: pure numpy confidence checks (clustered bootstrap, shift vs control, spread, repeat agreement).
-- `tests/`: behaviour tests; `tests/fakes.py` holds the only fake (`FakeBackend`).
-- `data/cache/` (model reply cache) and `data/usage.jsonl` (one line per real call): gitignored.
+- `scripts/make_personas.py` (`make personas`), `scripts/probe_context.py` (`make probe`).
+- `tests/`: behaviour tests; `tests/fakes.py` holds the only fake (`FakeBackend`); `tests/fixtures/` ten real RECS rows.
+- `data/personas.jsonl`, `data/personas_meta.json`, `data/sample_vs_recs.csv`: the committed sample.
+- `data/raw/` (RECS CSV, `make data`), `data/cache/` (model reply cache) and `data/usage.jsonl` (one line per real call): gitignored.
 - `.claude/`: skills, guard hook, `PROVENANCE.md`.
 
 ## Rules

@@ -59,3 +59,10 @@ Two reviewers per round, briefed as the company's FDE lead (validation) and as a
 | Show what owners still need, then use it | 1, 2 | Free text coded for unmet needs; a fifth statement written from it and re-tested |
 | Invented "units out of kitchens" number | 1 | Replaced by channel advice (direct notice vs press release) and a risk table |
 | Second model family | 1, 2 | Not available (one provider); stated as a limitation |
+
+## During the step 1 build (11 Dec)
+
+| # | Decision | Picked | Rejected | Why |
+|---|---|---|---|---|
+| 7 | Free-text position | A second free-text item, `reaction` ("your gut reaction, in a sentence or two"), plus a `free_text_first` switch: on, it is asked before the structured answers; off (the default), after them and before "what do you still want". The pilot runs both and picks one. | Fixing the order now | Two pieces of evidence pull opposite ways. Prompting research ([research/PROMPTING.md](research/PROMPTING.md), section C): in one study, asking for free text before mapping to a scale gave more realistic answer distributions than direct numeric ratings. Refute round 1: free text before the choice acts as reasoning and hardens it. **Pilot criterion, written before the pilot:** keep free-text-first only if it gives more between-persona spread on the 0-100 and trust items and fewer stock PR phrases in the free text, with C0 not saturated (stop share under 80%); otherwise structured first. |
+| 8 | What the CLI adds to each call | Accept and disclose. The probe shows `claude -p` adds an account reminder, an environment block (working folder, OS, date, model name) and, on Haiku, an agent identity line, even with our system prompt, no tools and `--safe-mode`. The system prompt tells the persona these describe the software, not the person. | API with our own key (none available); subagents (far more injected context) | The added text says nothing about the statements, and it's identical across arms, so it can't favour one statement. It's still a difference from a clean API call, so it's in the limitations. A results gate blocks any email-like string from reaching the committed replies. |

@@ -28,3 +28,41 @@ Newest at the bottom. One dated entry per working session: who, what, decisions,
 **For the owner**
 - Log the WSL Claude CLI back in (`claude auth login` inside WSL), then `uv run python scripts/smoke_cli.py` and check `data/usage.jsonl`.
 - The `_CliResult` parser follows the documented `claude -p --output-format json` shape (`result`, `is_error`, `usage`, `total_cost_usd`, `modelUsage`) but has not yet been checked against a live reply.
+
+## 2026-12-11: step 1, personas, prompts, runner, parser, probe
+
+**Who**: Claude Code subagent, Opus 5.5 (high effort), briefed by the lead session; mid-task the lead folded in `PROMPTING.md` sections B and D (structured output, neutral option ids, `free_text_first`, system-prompt skeleton, effort).
+
+**Built**
+- `personas.py`: loads the RECS 2024 public CSV (SHA256 `fcd377ca...40d3`, 16,676 rows, 7,134 with `AIRFRYER == 1`; size matches the EIA server's Content-Length, 24,685,540 bytes), decodes 14 columns through one codebook table `RECS_COLUMNS` (also written to `data/personas_meta.json`), draws 100 with `Generator.choice(replace=False, p=NWEIGHT/sum)` (successive weighted draws, approximately proportional to weight at n/N = 1.4%), assigns trust by alternating high/low down a list grouped by age band and shuffled within it (exactly 50/50; each band within one), renders a first-person text. `sample_vs_frame` gives sample vs weighted-frame shares (written to `data/sample_vs_recs.csv` so results can be rebuilt without the CSV).
+- `stimulus.py`: arms as data (`ARMS`: S1-S4 verbatim, C0, N; `RECALL_ARMS`: S1-S4 with "The company has announced a recall of affected units." in the facts), one frame, `build_prompt(person, arm, persona_id, free_text_first=False)` returning system prompt (purpose, how to answer, named wrong patterns, boundary line, `<person>`), user prompt, JSON schema and option order.
+- `responses.py`: `Action` (values are the option text itself, returned verbatim and enforced by the schema enum), strict `Answer`, `parse_reply` (one fence stripped and counted; failures `empty`/`refused`/`truncated`/`invalid`; `wrong_model` set by the runner), `Answer.stopped`.
+- `runner.py`: `run_cells` (threads, one retry per rejected reply, served-model check allowing only a `-YYYYMMDD` snapshot suffix, every attempt appended under a lock to `results/raw/<run>.jsonl`, finished cells skipped), `load_results` (last valid per key, else last failure).
+- `llm.py`: `CompletionRequest.repeat_index` renamed `call_index`; added `arm_id`, `attempt`, `effort`, `json_schema` (all in the cache key, plus a `HARNESS_VERSION`). CLI: `--strict-mcp-config`, `--effort`, `--json-schema` (reply text = `structured_output`, or the prose `result` when it is missing so the parser types it), fresh empty temp dir per call, served model = the single `modelUsage` key (error if zero or several; no fallback to the requested id). API: `output_config` effort and `json_schema` format (not run live).
+- `scripts/make_personas.py`, `scripts/probe_context.py`, `Makefile` (`data`, `personas`, `probe`, `test`), `tests/fixtures/recs2024_rows.csv` (ten unmodified RECS rows covering the edge codes).
+
+**Prior art**
+- RECS 2024 microdata + codebook from EIA (adopt; public domain). Codebook typos fixed in labels: MONEYPY 14, HOUSEHOLDER_RACE 2.
+- pandas (reject: `csv` + numpy cover one filter and one weighted draw; no new dependency). `numpy.random.Generator.choice(replace=False, p=...)` (adopt): successive weighted draws, not exact pi-ps; approximately proportional to weight at n/N = 1.4%.
+- `claude -p --json-schema` structured output (adopt, per PROMPTING.md B); strict text parser kept for the API path. `--max-turns` not used: absent from `claude --help` on 2.1.289. `--bare` rejected: it refuses OAuth.
+
+**Probe result: FAILED on both models (one call each, $0.0011 Haiku, $0.0160 Sonnet).** No CLAUDE.md, memory, skills or tools beyond `StructuredOutput` reach the model. But with `--safe-mode --system-prompt --tools "" --strict-mcp-config`, Claude Code 2.1.289 still adds: (1) a `<system-reminder>` carrying the account owner's email address; (2) an environment block (temp working dir, platform, shell, OS, model name, date) placed after our user message; (3) per Haiku's copy, an "Agent SDK" identity line in the system position. Reported input tokens: 1,705 (Haiku), 1,719 (Sonnet). No listed flag removes these (`--exclude-dynamic-system-prompt-sections` is ignored with `--system-prompt`; `--bare` needs an API key). Stopped there as briefed; decision for the lead/owner. Sonnet declined to copy its system prompt, so the copy check only works on Haiku. The `__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__` line was not seen by either model.
+
+**Unsure / for review**
+- PLAN section 4 has one 0-100 question ("check or contact"); PROMPTING.md D splits it in two. Kept the plan's one.
+- Race/ethnicity is rendered as a survey answer ("On surveys I give my race as ..."), the closest plain-fact wording I found; the persona text is a backstory, not the Q/A interview format D suggests.
+- N's wording is mine (the brief gives none): a denial/minimisation with no admission or action.
+- Sample vs weighted RECS (committed data, seed 71904): largest gaps 65+ 16% vs 23% (about 1.7 standard errors at n=100), Midwest 27% vs 21%, income under $50,000 37% vs 31%; the rest within 5 points. Table: `data/sample_vs_recs.csv`.
+
+### Review fixes (same day, after a fresh review: "commit after fixes")
+
+- Persona seed is 71904 (set by the lead before any study model call; none has run: the only live calls so far are the scaffold's smoke call, one raw CLI output-format check, two probe calls and one schema-failure check, none with a persona answering a statement). The first draft used 20261211; its sample is not used. `tests/test_stats.py` stays on `default_rng(20261211)`.
+- Blocker fixed: the schema's `action` enum now follows the option order the persona was shown (it was always forward, which undid the counterbalancing for odd ids, since the CLI shows the schema to the model). Test checks odd and even ids.
+- Resume safety: `run_cells` raises `RunSettingsError` if stored records differ in model, effort, `free_text_first` or prompt hash. Records now carry `prompt_sha256`, `harness_version`, `backend_version` (`claude --version`, asked once per run) and `stop_reason`.
+- Failures: a CLI timeout is a `BackendError`; any exception cancels the cells not yet started (`pool.shutdown(cancel_futures=True)` in `finally`) and is re-raised. `refused` now means the backend's `stop_reason` was "refusal"; prose without JSON is `no_json`; `stop_reason` "max_tokens" is `truncated`. `load_results` re-judges every raw reply (served model, stop reason, parser) instead of trusting the stored verdict, and skips a half-written last line with a warning (a bad line elsewhere still raises).
+- Structured-output failure shape, one live Haiku call with an unsatisfiable schema ($0.00077): `subtype` "success", `is_error` false, `stop_reason` "end_turn", `num_turns` 4 (the CLI retried inside the call), no `structured_output`, prose in `result`. Not an error, so no BackendError path to remap: the prose already reaches the parser and is typed `no_json`. The fake CLI now mimics this shape.
+- `__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__` moved out of the stimulus into `ClaudeCliBackend`, inserted between `CompletionRequest.system_prefix` (shared instructions) and `system` (the person); the API backend never sends it. The API backend also strips `minimum`/`maximum`/`minLength`/`maxLength` from the schema (the parser still enforces them) and passes `stop_reason` on.
+- Shared served-model check `llm.is_requested_model` (runner and probe). Probe now calls `ClaudeCliBackend` directly, uncached. Usage-log appends take a lock (the runner calls backends from threads).
+- Persona text: census division dropped (not natural speech); region only. `division` removed from `Household` and `RECS_COLUMNS` (no remaining reader); personas regenerated with the same seed.
+- Mutation checks: reverting the enum fix, the cancel-on-failure, or the re-judging on load each makes its new test fail.
+- `docs/DECISIONS.md`: row for the `reaction` item and `free_text_first`. `docs/research/PROMPTING.md`: the prompting notes, personal details removed.

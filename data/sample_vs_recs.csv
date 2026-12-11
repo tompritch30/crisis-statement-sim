@@ -1,0 +1,17 @@
+variable,value,sample_share,recs_weighted_share
+age band,18-34,0.200,0.200
+age band,35-49,0.320,0.294
+age band,50-64,0.320,0.277
+age band,65+,0.160,0.230
+region,Northeast,0.140,0.153
+region,Midwest,0.270,0.212
+region,South,0.390,0.415
+region,West,0.200,0.219
+income band,"under $50,000",0.370,0.312
+income band,"$50,000 to $99,999",0.300,0.311
+income band,"$100,000 to $149,999",0.180,0.175
+income band,"$150,000 or more",0.150,0.203
+household size,1,0.220,0.247
+household size,2,0.360,0.330
+household size,3,0.150,0.167
+household size,4+,0.270,0.256

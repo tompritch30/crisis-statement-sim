@@ -20,3 +20,6 @@ wheels/
 # Model outputs and spend: regenerable, never committed
 data/cache/
 data/usage.jsonl
+
+# RECS 2024 public microdata: fetched by `make data`, checked by SHA256, never committed
+data/raw/
