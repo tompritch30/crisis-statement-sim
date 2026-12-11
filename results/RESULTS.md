@@ -10,7 +10,7 @@ Every number here comes from a model role-playing survey personas, not from real
 | retest | 180 / 180 | 180 | complete |
 | recall-constant | 400 / 400 | 400 | complete |
 | no-persona | 125 / 125 | 125 | complete |
-| rewording | 41 / 200 | 41 | partial |
+| rewording | 200 / 200 | 200 | complete |
 
 ## Rule 7: sanity (N lowest of the six in main)
 
@@ -81,7 +81,7 @@ Order of S1-S3 vs main: **changed**.
 
 ## Rule 5: rewording (top two from main, each reworded once)
 
-Reworded S4 minus reworded S1: +6.20 points (n 5, dropped 0 failed, 95 not run); noise threshold 2.65. Rule 5 verdict (provisional: 821 of 980 cells): the winner **holds**.
+Reworded S4 minus reworded S1: +3.58 points (n 100, dropped 0 failed, 0 not run); noise threshold 2.65. Rule 5 verdict: the winner **holds**.
 
 ## Rule 6: do the personas matter? (no-persona vs main, S1-S4 and C0)
 
@@ -136,5 +136,5 @@ Trust (0-10): S4 4.2, S1 3.9 (n 100, dropped 0 failed, 0 not run). Runner-up min
 | no-persona | S3 | 25 / 25 | 0 | none |
 | no-persona | S4 | 25 / 25 | 0 | none |
 | no-persona | C0 | 25 / 25 | 0 | none |
-| rewording | S4-rw | 22 / 22 | 0 | none |
-| rewording | S1-rw | 19 / 19 | 0 | none |
+| rewording | S4-rw | 100 / 100 | 0 | none |
+| rewording | S1-rw | 100 / 100 | 0 | none |
