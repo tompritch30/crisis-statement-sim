@@ -27,9 +27,9 @@ The owner's standard for this repo. Lint, mypy and pre-commit enforce what they 
 ## Process
 
 - TDD: failing test first, then the code; commit test and code together.
-- One change = one branch = one PR = one squash commit on main. History should read as the story of the study, one line per step.
-- Commit subject: Conventional Commit, at most 50 characters, no body (the hook enforces it). The why goes in the PR description and `docs/DECISIONS.md`, not the commit.
+- One study step = one commit on main. History should read as the story of the study, one line per step.
+- Commit subject: Conventional Commit, at most 50 characters, no body (the hook enforces it). The why goes in `docs/DECISIONS.md`, not the commit.
 - Every commit passes `uv run lefthook run pre-commit`. Never `--no-verify`, never force-push, never push to main.
-- Every PR gets a review from an agent that did not write it (`code-review` skill) before the lead merges.
+- Every step gets a review from an agent that did not write it (`code-review` skill) before it is committed.
 - Prior art first: reuse a reputable library before writing one; record adopt/reject in one line in `docs/AGENT-LOG.md`.
 - Deterministic code before any model call.

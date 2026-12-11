@@ -35,3 +35,27 @@ What I did:
 | PR-expert baseline | Accepted, now a core check. |
 | Cut model pilot | **Overruled in part.** The owner wants the model chosen on evidence. Kept as a small pilot: 10 personas, 2 models (Sonnet 5.5, Opus 5.5), about 100 calls. Haiku dropped. |
 | Segments | Accepted. Hints only. |
+
+## Refute rounds on the plan (11 Dec)
+
+Two reviewers per round, briefed as the company's FDE lead (validation) and as a cofounder thinking like the client. Plan v1 -> v2 -> v3 ([PLAN.md](PLAN.md)).
+
+| Raised | Round | Decision |
+|---|---|---|
+| "Stop using it" will saturate: everyone stops after a fire report | 1 | Pilot go/no-go: if the holding statement already gets 80%+ stop share, the 0-100 question becomes primary |
+| "Check whether your unit is affected" rewards the only statement that gives owners something to check | 2 | **Pivot back:** stop share is primary; checking is secondary |
+| Outcomes may disagree (S4 on action, S1 on trust) | 2 | Rule written first: stop share decides; a trust gap over 1 point is named as a trade-off |
+| A recall is close to forced, so the real question is the framing that goes with it | 1 | Recall-held-constant run kept as a core check; the email answers both |
+| Statements differ in length, speaker and channel; arm labels could leak | 1 | One frame for all arms, no labels in prompts or keys, word counts logged |
+| Option order bias | 1, 2 | Order forward for even persona ids, reversed for odd |
+| Free text before the choice acts as reasoning | 1 | Structured answers first, free text last |
+| Trust drawn at random breaks realistic combinations | 1 | Assigned 50/50, balanced by age; headline reweighted to Gallup |
+| Deny control only shows the model knows denial is bad PR | 1, 2 | Kept as a sanity row, not counted as validation |
+| No check against real people | 1 | Replay of a published product-harm experiment, scored on direction, incl. voluntary vs involuntary recall; flagged as possibly contaminated |
+| What does the sim add beyond the obvious? | 2 | The PR textbook prediction is written down before the run; results open with where the sim agreed and where it didn't |
+| `claude -p` may leak context or swap models; identical prompts collide in the cache | 2 | Probe call; served model ID checked on every reply; arm id + call index in the cache key |
+| Offline reproducibility | 1, 2 | Raw replies committed; `make results` rebuilds every number offline |
+| Overbuilt: ~3,900 calls, 9 checks | 2 | **Cut** to ~1,900 calls and 5 checks: dropped the Opus run, the duplicate arm, the "evaluating a recall" variant, Holm, ICC, the combined arm, two subgroups |
+| Show what owners still need, then use it | 1, 2 | Free text coded for unmet needs; a fifth statement written from it and re-tested |
+| Invented "units out of kitchens" number | 1 | Replaced by channel advice (direct notice vs press release) and a risk table |
+| Second model family | 1, 2 | Not available (one provider); stated as a limitation |

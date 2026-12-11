@@ -27,14 +27,14 @@ uv run lefthook run pre-commit    # the full local gate
 
 - Rules live in `docs/ENGINEERING.md`; pre-commit enforces lint, types and tests.
 - Skills: `tdd`, `grilling` (owner present) or `grill-plan` (owner away), `implement`, `code-review`, `codebase-design`, `domain-modeling`.
-- Work on a branch, one PR per change; never push to main directly, never force-push.
+- One commit per study step, on main, after a review by an agent that didn't write it. Agents don't push; the lead does.
 - Never print, log, cache or commit secrets. `ANTHROPIC_API_KEY` comes from the environment.
 - Real model calls cost money or quota: go through `CachedBackend`, start with one tiny call, check `data/usage.jsonl`.
 - Log what you built and decided in `docs/AGENT-LOG.md` (dated entry) before you finish.
 
 ## Commits
 
-Conventional Commits, checked by the commit-msg hook: subject only, at most 50 characters, no body. One commit per PR (squash merge), so each PR is one line in history. End with the trailer:
+Conventional Commits, checked by the commit-msg hook: subject only, at most 50 characters, no body. One commit per study step, so history reads as the study, one line per step. End with the trailer:
 
 ```
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
