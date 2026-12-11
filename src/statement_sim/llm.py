@@ -186,14 +186,14 @@ def _cli_env() -> dict[str, str]:
 
 
 class ClaudeCliBackend:
-    """Calls the owner's logged-in Claude Code headless (`claude -p`), billed to that subscription.
+    """Calls a logged-in Claude Code CLI headless (`claude -p`).
 
     Isolation, checked by `scripts/probe_context.py`: `--system-prompt` replaces Claude
-    Code's own prompt, `--safe-mode` keeps the owner's CLAUDE.md, memory, skills, hooks
+    Code's own prompt, `--safe-mode` keeps the local user's CLAUDE.md, memory, skills, hooks
     and MCP servers out (without it ~6,700 tokens of them reach every call),
     `--strict-mcp-config` and `--tools ""` leave the model no tools, and each call runs
     in a fresh empty directory so no project files are discovered. The probe found the
-    CLI still adds an environment block and an account-email reminder (2.1.289).
+    CLI still adds an environment block and an account reminder (2.1.289).
 
     With `json_schema` the CLI enforces the schema and returns the object in
     `structured_output`, which becomes the reply text. A run that ends without it (seen
@@ -331,7 +331,7 @@ class AnthropicApiBackend:
         if not api_key:
             raise MissingApiKeyError(
                 "ANTHROPIC_API_KEY is not set. Export it in your shell (never commit it), "
-                "or use ClaudeCliBackend to run on the logged-in Claude Code subscription."
+                "or use ClaudeCliBackend to run through a logged-in Claude Code CLI."
             )
         self._client = anthropic.Anthropic(api_key=api_key, base_url=base_url)
         self._usage_log = usage_log

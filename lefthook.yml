@@ -1,4 +1,4 @@
-# Git hooks. `uv run lefthook install` once after cloning. No pre-push: nothing is pushed.
+# Git hooks. `uv run lefthook install` once after cloning. No pre-push hook: CI reruns these checks on every push.
 
 pre-commit:
   piped: true

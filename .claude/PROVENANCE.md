@@ -1,5 +1,2 @@
-# Provenance of .claude/
-
-Skills adapted from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT); each keeps its `ATTRIBUTION.md` and `LICENSE`. TypeScript examples rewritten for Python and pytest; steps that assumed an issue tracker point at `docs/` instead.
-
-`hooks/guard.py` blocks destructive git, pushes to main, secrets and data exfiltration before any agent tool call runs.
+`hooks/guard.py`, wired in `settings.json`, runs before every agent tool call in this repo and blocks destructive git, pushes to main, secrets, data exfiltration and browser or desktop control.
+The reusable agent skills used while building (TDD, plan grilling, code review; adapted from [mattpocock/skills](https://github.com/mattpocock/skills), MIT) live outside this repo.

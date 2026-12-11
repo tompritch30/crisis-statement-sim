@@ -78,6 +78,16 @@ def test_blocks_reading_env_but_not_source() -> None:
     assert run_guard("Read", {"file_path": "/repo/src/statement_sim/llm.py"}).returncode == 0
 
 
+@pytest.mark.parametrize("tool", ["mcp__some-browser__navigate", "mcp__desktop__computer_click"])
+def test_blocks_browser_and_desktop_control_tools(tool: str) -> None:
+    assert run_guard(tool, {}).returncode == 2
+
+
+def test_allows_ordinary_non_shell_tools() -> None:
+    assert run_guard("Glob", {"pattern": "src/**/*.py"}).returncode == 0
+    assert run_guard("WebFetch", {"url": "https://www.cpsc.gov/Recalls"}).returncode == 0
+
+
 def test_fails_closed_on_garbage_payload() -> None:
     result = subprocess.run(
         [sys.executable, str(GUARD)], input="not json", capture_output=True, text=True, check=False

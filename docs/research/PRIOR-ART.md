@@ -140,7 +140,7 @@ How SCCT works ([Coombs & Holladay 2002, PDF](https://staticssl.sagepub.com/site
 ## 5. Audience data: "US owners of the affected air fryer"
 
 ### Penetration and owner demographics
-- **EIA RECS 2024 microdata, our own weighted computation** (audience agent ran it; re-run 2026-12-11, which printed `overall weekly-use 43.7% (SE 0.11)` and the age/region/income/size/tenure rows below; scratchpad is temporary, so copy the script if it is needed later; data [recs2024_public_v1.csv](https://www.eia.gov/consumption/residential/data/2024/csv/recs2024_public_v1.csv)): **43.7% of US households use an air fryer at least weekly** (n = 16,676, weighted 132.5M; replicate-weight SE ~0.1 pt). This is weekly use, not ownership. Preliminary v1 file.
+- **EIA RECS 2024 microdata, our own weighted computation** (audience agent ran it; re-run 2026-12-11, which printed `overall weekly-use 43.7% (SE 0.11)` and the age/region/income/size/tenure rows below; data [recs2024_public_v1.csv](https://www.eia.gov/consumption/residential/data/2024/csv/recs2024_public_v1.csv)): **43.7% of US households use an air fryer at least weekly** (n = 16,676, weighted 132.5M; replicate-weight SE ~0.1 pt). This is weekly use, not ownership. Preliminary v1 file.
 
 | Group | Weekly-use rate | Share of weekly users |
 |---|---|---|

@@ -3,14 +3,7 @@
 import numpy as np
 import pytest
 
-from statement_sim.stats import (
-    answer_spread,
-    cohen_kappa,
-    mean_interval,
-    rank_first,
-    repeat_agreement,
-    shift_vs_control,
-)
+from statement_sim.stats import cohen_kappa, mean_interval, rank_first, shift_vs_control
 
 
 def grid(rows: list[list[list[float]]]) -> np.ndarray:
@@ -84,30 +77,6 @@ def test_shift_averages_repeats_before_differencing() -> None:
 def test_shift_rejects_a_control_arm_that_does_not_exist() -> None:
     with pytest.raises(ValueError, match="control"):
         shift_vs_control(grid([[[1.0], [2.0]]]), control=2, rng=rng())
-
-
-# --- answer_spread -------------------------------------------------------------
-
-
-def test_spread_is_the_sd_of_persona_means_per_arm() -> None:
-    # Arm 0 persona means 1, 2, 3 -> sample SD 1. Arm 1 is the same for everyone -> 0.
-    scores = grid([[[0.0, 2.0], [5.0, 5.0]], [[2.0, 2.0], [5.0, 5.0]], [[2.0, 4.0], [5.0, 5.0]]])
-    assert answer_spread(scores) == pytest.approx([1.0, 0.0])
-
-
-# --- repeat_agreement ----------------------------------------------------------
-
-
-def test_repeat_agreement_counts_cells_whose_repeats_fall_within_tolerance() -> None:
-    # Cell ranges: 0, 1, 4, 0.5.
-    scores = grid([[[3.0, 3.0], [3.0, 4.0]], [[1.0, 5.0], [2.0, 2.5]]])
-    assert repeat_agreement(scores, tolerance=1.0) == pytest.approx(0.75)
-    assert repeat_agreement(scores, tolerance=0.0) == pytest.approx(0.25)
-
-
-def test_repeat_agreement_needs_at_least_two_repeats() -> None:
-    with pytest.raises(ValueError, match="repeats"):
-        repeat_agreement(grid([[[1.0], [2.0]]]), tolerance=0.5)
 
 
 # --- input checks shared by every function --------------------------------------

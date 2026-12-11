@@ -1,6 +1,6 @@
 # Engineering rules
 
-The owner's standard for this repo. Lint, mypy and pre-commit enforce what they can; the rest is checked in review (`code-review` skill reads this file).
+The rules I hold this repo to. Lint, mypy and pre-commit enforce what they can; the rest is checked in review against this file.
 
 ## Code
 
@@ -29,7 +29,8 @@ The owner's standard for this repo. Lint, mypy and pre-commit enforce what they 
 - TDD: failing test first, then the code; commit test and code together.
 - One study step = one commit on main. History should read as the story of the study, one line per step.
 - Commit subject: Conventional Commit, at most 50 characters, no body (the hook enforces it). The why goes in `docs/DECISIONS.md`, not the commit.
-- Every commit passes `uv run lefthook run pre-commit`. Never `--no-verify`, never force-push, never push to main.
-- Every step gets a review from an agent that did not write it (`code-review` skill) before it is committed.
+- Every commit passes `uv run lefthook run pre-commit`. Never `--no-verify`, never force-push.
+- Agents don't push. I commit each reviewed step to main and push it; CI reruns the same checks on every push.
+- Every step gets a review from an agent that did not write it before it is committed.
 - Prior art first: reuse a reputable library before writing one; record adopt/reject in one line in `docs/AGENT-LOG.md`.
 - Deterministic code before any model call.

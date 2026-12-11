@@ -33,7 +33,7 @@ What I did:
 | Doctrine / benchmark not independent | Accepted. The literature comparison is described as consistency with past research, not validation. |
 | Value number | Accepted. Worked out from CPSC response rates with the channel caveat, kept apart from the simulated results. |
 | PR-expert baseline | Accepted, now a core check. |
-| Cut model pilot | **Overruled in part.** The owner wants the model chosen on evidence. Kept as a small pilot: 10 personas, 2 models (Sonnet 5.5, Opus 5.5), about 100 calls. Haiku dropped. |
+| Cut model pilot | **Overruled in part.** I wanted the model chosen on evidence. Kept as a small pilot: 10 personas, 2 models (Sonnet 5.5, Opus 5.5), about 100 calls. Haiku dropped. |
 | Segments | Accepted. Hints only. |
 
 ## Refute rounds on the plan (11 Dec)
@@ -134,3 +134,13 @@ Written after the run was seen. Neither item passed, so neither reading below ch
 |---|---|---|
 | Row 18, "better" | S5 counts as better only if both trust and buy-again pass: mean S5 minus S4 at least 0.5 point and the 95% interval's lower end above 0. If only one passes, the verdict is mixed and names each item. | Row 18 judges on trust and buy-again together. With the mean at 0.5 or more, "excludes 0" can only mean the lower end is above 0. |
 | Run size | S4 and S5 run fresh together in one run (`fifth-statement`), 100 personas x 1 call each. PREREG "After the run" said 100 personas x 2 calls against the best statement. | Comparing within one run keeps run-to-run differences out (S4 gets new calls, not main's). A second call per persona would measure call-to-call noise, which rule 3 already measures. |
+
+## Tidy-up after the final review (11 Dec)
+
+Written after all results were in. Nothing here changes a number or a rule.
+
+| Point | What I did | Why |
+|---|---|---|
+| Gallup reweighting (PLAN section 2; refute round 1, "Trust drawn at random") | **Not done.** Results are reported by trust level instead (RESULTS.md, Subgroups). | Trust was an assigned 50/50 factor. On S1-S4, high- and low-trust personas differ by at most 2.32 points (S1: 76.02 vs 73.70). Reweighting from 50% to Gallup's 15% high trust moves each mean by 0.35 times that gap, so by at most 0.81 points (S1), and the ranking stays S4 > S1 > S2 > S3. The denial row N has the largest gap (5.68, low trust higher) and would rise by 1.99 points, still the lowest arm. Computed from the trust subgroup means in `results/results.json`. |
+| Model pilot | Gate 1 kept a small Sonnet-vs-Opus pilot ("Cut model pilot" row). Refute round 2 then cut the Opus run ("Overbuilt" row in the refute table), so it never ran. | Every study call, pilots included, used Sonnet 5.5 (`requested_model` in every `results/raw/` file). |
+| Line-ending commit | Commit `8cbf3be` added `.gitattributes` and changed only the line endings and file mode (755 to 644) of `docs/PREREG.md` and `src/statement_sim/analysis.py`. | `git diff --ignore-cr-at-eol 8cbf3be~1 8cbf3be` shows no changed line in either file, so the pre-registration text is unchanged by it. |

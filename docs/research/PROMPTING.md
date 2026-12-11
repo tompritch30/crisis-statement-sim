@@ -53,7 +53,7 @@ What each flag does:
 - `--system-prompt` / `--system-prompt-file` replaces the entire Claude Code system prompt. The CLI reference says it "Replaces the entire default prompt". `--append-*` would keep the coding-assistant identity, which is wrong for this study.
   - Claude Code v2.1.275 and later: a line containing only `__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__` gives the text above it its own cache breakpoint. Use it to separate the static instructions from the per-persona block.
   - Docs: https://code.claude.com/docs/en/cli-reference#system-prompt-flags
-- `--safe-mode` is required in practice. A custom system prompt plus `--tools ""` still loaded about 6,700 tokens of the user's CLAUDE.md, memory, skills and MCP context. That contaminates every persona. `--safe-mode` removes it and keeps subscription auth.
+- `--safe-mode` is required in practice. Without it, the CLI loads the local user's own configuration (CLAUDE.md, memory, skills and MCP context), about 6,700 tokens, even with a custom system prompt and `--tools ""`. That contaminates every persona. `--safe-mode` removes it and keeps the CLI's login working.
   - `--bare` also strips this, but it needs `ANTHROPIC_API_KEY` ("OAuth and keychain are never read").
   - Measured proof (same call, prompt "Say OK."):
 

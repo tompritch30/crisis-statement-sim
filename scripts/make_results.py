@@ -43,6 +43,9 @@ MAIN_ARMS = (*an.STATEMENTS, an.CONTROL, an.SANITY)
 SEED = 20261211
 # Rule 5: main's top two arm ids -> their reworded arm ids (docs/DECISIONS.md, "Rewording texts").
 REWORDED_IDS: dict[str, str] = {"S4": "S4-rw", "S1": "S1-rw"}
+# docs/PREREG.md, "Prediction written before the run" (the PR textbook), best first.
+PREDICTED = ("S4", "S1", "S3", "S2")
+ORDINALS = ("first", "second", "third", "fourth")
 NOT_RUN = "Not run yet."
 NOT_ENOUGH = "Not enough data yet: the run has started, but no persona has every cell this rule needs."
 STOPPED_EXIT = 2
@@ -261,6 +264,27 @@ def _ranking(report: Report, key: str, ranking: an.Ranking) -> None:
     report.put(f"{key}.stability", ranking.stability)
     for arm, share in ranking.first_share.items():
         report.put(f"{key}.first_share.{arm}", share)
+
+
+def prediction_lines(predicted: Sequence[str], ranking: an.Ranking, noise: an.Noise | None) -> list[str]:
+    """The opening PREREG promises: the prediction, the main ranking, and where the two agree and differ."""
+    observed = ranking.order
+    agree = [f"{arm} {ORDINALS[i]}" for i, arm in enumerate(predicted) if observed[i] == arm]
+    threshold = "" if noise is None else f"; noise threshold {noise.threshold:.2f}"
+    differ = [
+        f"predicted {a} above {b}, simulated {b} above {a} "
+        f"({ranking.means[b] - ranking.means[a]:.2f} points apart{threshold})"
+        for i, a in enumerate(predicted)
+        for b in predicted[i + 1 :]
+        if observed.index(a) > observed.index(b)
+    ]
+    simulated = " > ".join(f"{arm} ({ranking.means[arm]:.1f})" for arm in observed)
+    return [
+        f"- Prediction written in `docs/PREREG.md` before the run: {' > '.join(predicted)}.",
+        f"- Simulation, main ranking on check/contact (mean, 0-100): {simulated}.",
+        f"- Agree: {', '.join(agree) if agree else 'on no position'}. "
+        f"Differ: {'; '.join(differ) if differ else 'nowhere, the order is the same'}.",
+    ]
 
 
 def _call(report: Report, key: str, label: str, ranking: an.Ranking, noise: an.Noise, suffix: str) -> None:
@@ -658,6 +682,7 @@ def build(inputs: Inputs) -> Built:
         "Intervals are 95% percentile bootstraps over 2,000 persona resamples. A verdict marked "
         "provisional uses a run that has not finished.",
     )
+    opening = len(report.lines)  # the prediction block goes here once rule 2 has ranked main
     _runs_table(report, inputs)
     for arm_id, n in words.items():
         report.put(f"words.{arm_id}", n)
@@ -744,6 +769,12 @@ def build(inputs: Inputs) -> Built:
             f"Rank stability (rule 2){suffix}: {main_rank.winner} first in "
             f"{main_rank.first_share[main_rank.winner]:.0%} of resamples: {main_rank.stability}.",
         )
+        report.lines[opening:opening] = [
+            "",
+            f"## Prediction vs simulation{suffix}",
+            "",
+            *prediction_lines(PREDICTED, main_rank, noise),
+        ]
     else:
         report.add(NOT_ENOUGH if inputs.has("main") else NOT_RUN)
 

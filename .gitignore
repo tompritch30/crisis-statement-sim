@@ -12,7 +12,7 @@ wheels/
 # Virtual environments
 .venv
 
-# Secrets: the owner sets keys by hand
+# Secrets: set by hand, never committed
 .env
 .env.*
 !.env.example

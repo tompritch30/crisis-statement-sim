@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""PreToolUse guard for this repo. Fires in every permission mode.
+"""PreToolUse guard for agent sessions in this repo. Fires in every permission mode.
 
 Reads the hook payload from stdin; exits 2 with a reason on stderr to block.
-Agents may push a feature branch and open a PR; everything else that writes to
-GitHub, rewrites history or touches secrets is blocked. The lead merges.
+Agents don't push: the author commits each reviewed step to main and pushes it.
+As a backstop the guard blocks pushes to main, force pushes, GitHub writes other
+than `gh pr create`, history rewrites, secrets, data exfiltration and browser or
+desktop control.
 
 Fails closed: an unparseable payload blocks the call.
 """
@@ -23,6 +25,9 @@ SECRET_FILE = r"(^|[/\\\s'\"])\.env(?!\.example\b)(\.[\w-]+)?\b"
 PROTECTED = (
     r"(\.claude[/\\](hooks\b|settings[\w.]*\.json)|\.git[/\\](hooks|config)\b|\.gitconfig|disableAllHooks)"
 )
+PROTECTED_WHY = (
+    "guardrail files (.claude/hooks, .claude/settings*, .git/hooks, .git/config) are the author's to change"
+)
 SECRET_VALUE = re.compile(r"sk-ant-[\w-]{10,}|ghp_[\w]{20,}|github_pat_[\w]{20,}|AKIA[0-9A-Z]{16}")
 
 BASH_RULES: list[tuple[re.Pattern[str], str]] = [
@@ -31,7 +36,7 @@ BASH_RULES: list[tuple[re.Pattern[str], str]] = [
             GIT_PREFIX + r"(send-email\b|push\b(?!\s+(?:-u\s+|--set-upstream\s+)?origin\s+"
             r"(?!main\b|master\b|HEAD\b)[\w./-]+\s*(?:$|[;&|])))"
         ),
-        "push only a feature branch: `git push -u origin <branch>`; never main, never force",
+        "agents don't push to main or force-push; the author pushes main",
     ),
     (
         re.compile(
@@ -60,7 +65,7 @@ BASH_RULES: list[tuple[re.Pattern[str], str]] = [
             r"\bgh\s+(?:-\S+\s+)*(?!pr\s+create\b)[\w-]+\s+(create|edit|delete|rename|merge|close|reopen|comment|review|fork|"
             r"sync|archive|set|upload|run|rerun|transfer|ready|deploy)\b|\bgh\s+(secret|variable|ssh-key|gist)\b"
         ),
-        "no GitHub writes except `gh pr create`; the lead merges",
+        "no GitHub writes except `gh pr create`; the author merges",
     ),
     (
         re.compile(
@@ -89,7 +94,7 @@ BASH_RULES: list[tuple[re.Pattern[str], str]] = [
     ),
     (
         re.compile(r"(sed\s+-i|\btee\b|\brm\b|\bmv\b|\bcp\b|chmod|truncate|\bln\b|>)[^|;&]*" + PROTECTED, I),
-        "guardrail files (.claude/hooks, .claude/settings*, .git/hooks, .git/config) are owner-only",
+        PROTECTED_WHY,
     ),
     (re.compile(r"linkedin\.com|lnkd\.in", I), "no LinkedIn access"),
     (
@@ -121,9 +126,9 @@ def check_shell(cmd: str) -> None:
 
 def check_write(path: str, content: str) -> None:
     if re.search(PROTECTED, path, I):
-        block("guardrail files (.claude/hooks, .claude/settings*, .git/hooks, .git/config) are owner-only")
+        block(PROTECTED_WHY)
     if re.search(SECRET_FILE + r"$", path.replace("\\", "/"), I):
-        block("no writing .env files: the owner sets secrets by hand")
+        block("no writing .env files: the author sets secrets by hand")
     if SECRET_VALUE.search(content):
         block("content looks like a secret key or token: never write secrets to disk")
 
@@ -153,8 +158,8 @@ def main() -> None:
         check_write(str(inp.get("file_path") or inp.get("notebook_path") or ""), content)
     elif tool == "Read":
         check_read(str(inp.get("file_path") or ""))
-    elif re.search(r"claude-in-chrome|computer-use", tool):
-        block("no driving the owner's browser or desktop from this repo")
+    elif re.search(r"browser|chrome|computer", tool, I):
+        block("no browser or desktop control from this repo")
     sys.exit(0)
 
 

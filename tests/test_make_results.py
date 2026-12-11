@@ -3,18 +3,31 @@ and its leak gate."""
 
 import json
 import math
+import re
 import shutil
 import tempfile
 from pathlib import Path
 
 import pytest
 
-from scripts.make_results import NOT_ENOUGH, NOT_RUN, STOPPED_EXIT, build, find_leaks, load, main
+from scripts.make_results import (
+    NOT_ENOUGH,
+    NOT_RUN,
+    PREDICTED,
+    STOPPED_EXIT,
+    build,
+    find_leaks,
+    load,
+    main,
+    prediction_lines,
+)
+from statement_sim.analysis import Drops, Ranking
 from statement_sim.needs import NEEDS, ModelCoding, NeedLabels
 from statement_sim.runner import Record
 from tests.test_analysis import record
 
 ROOT = Path(__file__).resolve().parents[1]
+PREREG = ROOT / "docs" / "PREREG.md"
 PERSONAS = ROOT / "data" / "personas.jsonl"
 PILOT = ROOT / "results" / "raw" / "pilot-free-text-first.jsonl"  # C0, N, S4 x personas 0-9
 
@@ -241,10 +254,51 @@ def test_a_full_synthetic_study_reaches_every_rule(tmp_path: Path) -> None:
     assert str(numbers["fifth.verdict"]).startswith("S5 counts as better on trust;")
     assert numbers["fifth-statement.S5.primary.mean"] == pytest.approx(90.0)
 
+    # PREREG: the results open with the prediction vs the main ranking, before the run table.
+    # Synthetic means S4 82, S1 77, S2 72, S3 67, against the prediction S4 > S1 > S3 > S2.
+    opening = markdown.split("## Prediction vs simulation", 1)[1].split("\n## ", 1)
+    assert opening[1].startswith("Runs")
+    assert "Agree: S4 first, S1 second." in opening[0]
+    assert "predicted S3 above S2, simulated S2 above S3 (5.00 points apart" in opening[0]
+
     # Row 19: under rules 2 and 4 the noise-rule call comes before rank stability.
     for title in ("## Rule 2", "## Rule 4"):
         section = markdown.split(title, 1)[1].split("\n## ", 1)[0]
         assert section.index("noise threshold of") < section.index("Rank stability")
+
+
+def test_the_prediction_is_the_one_written_in_prereg_before_the_run() -> None:
+    line = re.search(r"predicts, for consumers: (.+?)\. Reasons", PREREG.read_text(encoding="utf-8"))
+    assert line is not None
+    assert tuple(re.findall(r"S\d", line.group(1))) == PREDICTED
+
+
+def _ranking(order: tuple[str, ...]) -> Ranking:
+    means = {arm: 80.0 - 5 * i for i, arm in enumerate(order)}
+    return Ranking(
+        order=order,
+        means=means,
+        first_share={arm: float(i == 0) for i, arm in enumerate(order)},
+        winner=order[0],
+        runner_up=order[1],
+        lead=5.0,
+        lead_low=5.0,
+        lead_high=5.0,
+        stability="stable",
+        n=10,
+        drops=Drops(failed=0, missing=0),
+    )
+
+
+def test_prediction_lines_name_every_agreeing_position_and_every_swapped_pair() -> None:
+    *_, same = prediction_lines(PREDICTED, _ranking(PREDICTED), None)
+    assert "Agree: S4 first, S1 second, S3 third, S2 fourth." in same
+    assert "simulated" not in same  # no swapped pair is named
+
+    *_, reversed_ = prediction_lines(PREDICTED, _ranking(("S2", "S3", "S1", "S4")), None)
+    assert "Agree: on no position." in reversed_
+    assert reversed_.count("predicted ") == 6  # every one of the 4 choose 2 pairs is swapped
+    assert "predicted S4 above S2, simulated S2 above S4 (15.00 points apart)" in reversed_
 
 
 def test_rule_7_failing_stops_the_report_after_rule_7_and_exits_non_zero(tmp_path: Path) -> None:

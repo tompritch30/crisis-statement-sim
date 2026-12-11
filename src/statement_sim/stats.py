@@ -133,24 +133,3 @@ def cohen_kappa(a: NDArray[np.bool_], b: NDArray[np.bool_]) -> float | None:
     yes_a, yes_b = float(a.mean()), float(b.mean())
     chance = yes_a * yes_b + (1 - yes_a) * (1 - yes_b)
     return (observed - chance) / (1 - chance)
-
-
-def answer_spread(scores: Scores) -> Scores:
-    """Per arm: sample SD (ddof=1) across personas of each persona's mean answer.
-
-    High spread means the audience splits on that arm even if its mean looks fine.
-    """
-    _check(scores)
-    if scores.shape[0] < 2:
-        raise ValueError("answer spread needs at least two personas")
-    spread: Scores = scores.mean(axis=2).std(axis=0, ddof=1)
-    return spread
-
-
-def repeat_agreement(scores: Scores, tolerance: float) -> float:
-    """Share of (persona, arm) cells whose repeats all lie within `tolerance` of each other."""
-    _check(scores)
-    if scores.shape[2] < 2:
-        raise ValueError("repeat agreement needs at least two repeats per persona and arm")
-    cell_range = scores.max(axis=2) - scores.min(axis=2)
-    return float((cell_range <= tolerance).mean())
