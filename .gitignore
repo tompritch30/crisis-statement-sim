@@ -1,0 +1,22 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Virtual environments
+.venv
+
+# Secrets: the owner sets keys by hand
+.env
+.env.*
+!.env.example
+
+# Model outputs and spend: regenerable, never committed
+data/cache/
+data/usage.jsonl

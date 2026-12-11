@@ -1,0 +1,20 @@
+# Git hooks. `uv run lefthook install` once after cloning. No pre-push: nothing is pushed.
+
+pre-commit:
+  piped: true
+  jobs:
+    - name: ruff check
+      run: uv run ruff check .
+    - name: ruff format
+      run: uv run ruff format --check .
+    - name: mypy
+      run: uv run mypy src tests scripts .claude/hooks
+    - name: pytest
+      run: uv run pytest -q
+
+commit-msg:
+  jobs:
+    - name: conventional commits
+      run: uv run python scripts/check_commit_msg.py {1}
+
+colors: false
