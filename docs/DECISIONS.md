@@ -112,3 +112,16 @@ Writing the analysis code turned up eight places where the pre-registration coul
 |---|---|---|
 | S4-rw | We're recalling the affected units and halting shipments today. We're also checking whether other models are affected. | As of today we're recalling the units that may be affected and have stopped shipping them. We're also looking at whether any of our other models have the same problem. |
 | S1-rw | People trusted us to make a safe product. We fell short, and I take responsibility for how we respond and make this right. | Our customers relied on us for a safe product. We didn't deliver that, and it's on me to make sure we respond properly and put it right. |
+
+## Gate 3: consultant, after the main runs (11 Dec)
+
+Verdict: **carry on**. The recall moves people and the wording barely does: once a recall is in the facts, all four statements sit at 79-82, inside the noise threshold. Answers cluster on round numbers (70/75/80), so "S4 by 4.3 points" means some personas moved one notch. The tight intervals measure one model agreeing with itself. The free text in every arm, S4 included, asks the same three things: is my unit affected, how do I get a refund or replacement, what caused it.
+
+| # | Decision | Picked | Rejected | Why |
+|---|---|---|---|---|
+| 16 | Free-text coding | Deterministic keyword codebook (check my unit, refund or replacement, timeline, cause, other products, other), checked against one independent model pass on 60 random answers; agreement reported per need | A model pass on all 600 | Deterministic first: transparent and testable. The model pass only measures how far the rules can be trusted. |
+| 17 | Fifth statement | S5 = S4 plus how to check your unit and what affected owners get. Run S4 and S5 together, fresh, 100 personas each, so the comparison isn't across runs. | Skip it | The unmet need is the clearest finding in the free text, and it turns "which statement" into "what to add to it". |
+| 18 | How S5 is judged (set before running) | Not on check/contact: S5 wins there by construction. Judged on trust and buy-again, paired by persona: S5 counts as better if the mean difference is at least 0.5 point (0-10) and its 95% bootstrap interval excludes 0. Otherwise we say it changed what owners can do, not how they feel. | Judge on the primary | Avoids a win built into the wording. |
+| 19 | How results are shown | Noise rule first, rank stability second. Add a histogram of the primary scores so the round-number clustering is visible. | Lead with rank stability | Rank stability looks strong only because the model is so consistent. |
+
+S5 text (frozen before running): "We're recalling the affected units and halting shipments today. You can check whether your unit is affected by entering its serial number on our website or calling our helpline, and every affected owner can choose a full refund or a free replacement. We're also checking whether other models are affected."
