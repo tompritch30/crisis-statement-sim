@@ -1,0 +1,37 @@
+# Decisions
+
+One row per real choice: what the evidence said, what I picked, what I rejected. Pivots stay in, marked. Sources are in [research/PRIOR-ART.md](research/PRIOR-ART.md).
+
+At four points I ask a fresh model, briefed as a blunt outside consultant, to step back and say whether to pivot, research more or carry on. Its verdict and what I did about it are logged here. I can overrule it, with a reason.
+
+## Before building (11 Dec)
+
+| # | Decision | Picked | Rejected | Why |
+|---|---|---|---|---|
+| 1 | Audience | US households that own an air fryer | Investors, regulators, retail buyers | The statement's job is getting units out of kitchens. People act on ~6% of recalls announced by press release vs ~50% with direct notice (CPSC). It's also the only audience with a real public sampling frame. Investors react through a share price, regulators are a handful of people bound by law, buyers have no public data. |
+| 2 | What "resonates" means | Whether an owner takes the safe action: stops using the air fryer and contacts the company. Trust and buying the brand again are secondary. | Liking or sentiment | The CEO needs behaviour, not applause. |
+| 3 | Persona source | 100 households from the US Energy Information Administration's 2024 home energy survey (RECS) that use an air fryer, sampled by survey weight | LLM-invented personas; PersonaHub | Public domain, no sign-up, has an air fryer question. Invented personas flatten and caricature. |
+| 4 | Persona format | Short first-person backstory written from the household's survey fields | Lists of labels ("65+, Republican") | Label lists push stereotypes. |
+| 5 | Prompt | Fixed incident facts, then one statement per call | All four statements in one prompt | Order and position bias; statements bleed into each other. |
+| 6 | Claims | Ranking and how stable it is. Segment differences reported as hints only (small cells). | Exact percentages as forecasts | LLM panels rank messages reasonably but overstate effect sizes several-fold. |
+
+## Gate 1: consultant, after research (11 Dec)
+
+Verdict: **carry on, but fix one confound first.**
+- Only statement 4 announces a recall. If the outcome is "act on the recall", statement 4 wins by construction. The outcome has to be one all four statements can earn, and whether the incident facts mention a recall decides the winner.
+- The stability checks show the model is consistent, not that it's right. A model reciting crisis-comms doctrine passes all of them. The literature benchmark is the same literature the model was trained on, so agreement isn't independent evidence.
+- "Units out of kitchens" is driven by channel (direct notice vs press release), not wording. Don't present it as a simulated effect.
+- Add a no-persona "PR expert" baseline as a core check. If personas rank the same as the expert, the personas added nothing.
+- Cut the three-model pilot; spend the calls on the expert baseline.
+- Segment flips on ~20 simulated over-65s are hints at most.
+
+What I did:
+
+| Point | Response |
+|---|---|
+| Outcome confound | **Pivot.** Primary outcome = "stop using it today and contact the company", which any statement can drive. Incident facts are fixed and say nothing about a recall, so whether a statement gives owners something to do is part of what's being tested. Extra check: rerun with a recall stated in the facts for all four. That separates "statement 4 wins because it announces a recall" from "it wins because of how it's framed". |
+| Doctrine / benchmark not independent | Accepted. The literature comparison is described as consistency with past research, not validation. |
+| Value number | Accepted. Worked out from CPSC response rates with the channel caveat, kept apart from the simulated results. |
+| PR-expert baseline | Accepted, now a core check. |
+| Cut model pilot | **Overruled in part.** The owner wants the model chosen on evidence. Kept as a small pilot: 10 personas, 2 models (Sonnet 5.5, Opus 5.5), about 100 calls. Haiku dropped. |
+| Segments | Accepted. Hints only. |
