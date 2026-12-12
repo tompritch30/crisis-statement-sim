@@ -211,4 +211,12 @@ Newest at the bottom. One dated entry per working session: who, what, decisions,
 
 **Evidence**: `git checkout v2 && make results` output `cmp`-identical to `results/v2/`; gates green (ruff, ruff format, mypy strict, pytest 82 passed); CI green after each push.
 
-2026-12-12: backstory persona mode and rule 10 removed from code, config and tests before the backstory run ever ran (owner decision, DECISIONS v3-4): the experience lines were invented wording, not survey data (the survey asked about confidence, not experiences), and the companies line describes a product fault being sorted out, close to the scenario tested, so it could lead the answers.
+2026-12-12: backstory persona mode and rule 10 removed from code, config and tests before the backstory run ever ran (my decision, DECISIONS v3-4): the experience lines were invented wording, not survey data (the survey asked about confidence, not experiences), and the companies line describes a product fault being sorted out, close to the scenario tested, so it could lead the answers.
+
+## 2026-12-12: v3 runs (main session)
+
+**Ran**: main (1,200 calls, Claude Sonnet 5.5 through the Claude Code CLI), none (100, same route), cross-anthropic (1,200, Claude Haiku 5.5 and Sonnet 5.5 through the Anthropic API) and cross-api (2,400, GPT-6 Luna, GPT-6.1 Terra, Gemini 3.8 Flash and Gemini 3.5 Flash-Lite). 4,900 calls, 0 failed replies after retry. Recall, demographics, placebo and cross-claude were not run (DECISIONS v3-12).
+
+**Spend**: API $5.67 from the records' `cost_usd` (Anthropic $3.52, Gemini $1.09, OpenAI $1.05). The CLI runs report their own cost and are not API spend.
+
+**Incident**: the Gemini calls in cross-api stalled, so the run was stopped and restarted. It resumed from the records already written, and `cross-api.jsonl` holds one record per cell (2,400 lines).

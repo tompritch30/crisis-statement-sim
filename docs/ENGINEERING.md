@@ -7,19 +7,19 @@ The rules I hold this repo to. Lint, mypy and pre-commit enforce what they can; 
 - Comments explain why, never what. No commented-out code (ruff `ERA`).
 - Data that crosses a boundary (model requests and replies, files on disk, config) is a frozen Pydantic model with `extra="forbid"`. Inside the package, plain typed functions and frozen dataclasses.
 - Deep modules with small interfaces. A module earns its place when deleting it would push complexity onto its callers.
-- SOLID only where it earns its keep. No abstraction without a second caller. The one exception is the LLM `Backend` seam: the CLI backend, the disk cache and the test fake vary across it.
+- SOLID only where it earns its keep. No abstraction without a second caller. The one exception is the model `Provider` seam. The Claude Code CLI adapter, the Anthropic, OpenAI and Gemini API adapters and the test fake vary across it.
 - Full type hints; `mypy --strict` passes.
 - No `from __future__ import annotations` (banned by ruff `TID251`): unneeded on 3.12 and it defers annotation errors in Pydantic models.
 - No catch-all `except:` or `except Exception:` (ruff `E722`, `BLE001`). Catch the error you can handle; let the rest crash with a traceback.
 - No `print` left in library code (ruff `T20`). Scripts and hooks may print to stderr.
 - Randomness is a seeded `np.random.Generator` passed in by the caller. Never the global RNG.
-- No secrets in the repo: model calls go through the logged-in Claude Code CLI. Nothing personal reaches `results/` (`make results` refuses to write if it finds an email address or a local path).
+- No secrets in the repo. The study model runs through the logged-in Claude Code CLI, and the API adapters read their keys only from environment variables, which the CLI never sees. Nothing personal reaches `results/` (`make results` refuses to write if it finds an email address or a local path).
 
 ## Tests
 
 - Test behaviour through public interfaces. A test that breaks on a refactor with no behaviour change is a bad test.
 - No mocking our own code (`unittest.mock` is banned by ruff). The only replaced boundary is the model: `tests/fakes.py` holds a fake provider and fake SDK clients, and the CLI adapter takes a fake `subprocess.run`.
-- No tests that assert exact prompt wording, log formats or other strings that will be tuned.
+- No tests that assert log formats or other strings that will be tuned. The prompt is the one exception. It is frozen for the study, so a test pins its hash and any change to the wording fails before a run.
 - Expected values are hand-computed or come from an independent source, never recomputed the way the code does.
 - Each test must be able to fail for a real bug. If you cannot name the bug it catches, delete it.
 - Deterministic: fixed seeds, no wall-clock or network dependence in the default run.

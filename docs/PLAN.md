@@ -1,6 +1,8 @@
 # Study plan
 
-v3, 11 Dec, after two refute rounds. How it got here: [DECISIONS.md](DECISIONS.md).
+Superseded: this is the v1 plan, kept for the record.
+
+v3, 11 Dec. How it got here: [DECISIONS.md](DECISIONS.md).
 
 ## 1. The decision
 - The CEO picks one of four statements, within days. Getting it wrong means people keep using a fire-risk product, plus brand damage.
@@ -80,4 +82,4 @@ Each step starts from what the last one showed; nothing is added because it "wou
 2. Pilot, go/no-go, PREREG.md.
 3. Main run + checks + analysis + `make results`.
 4. Results write-up and email draft; the fifth statement and the appendix replay only if steps 2-3 justify them.
-Step-back consultant: after the pilot, after the main run, before the email, plus one unannounced.
+Step-back review: after the pilot, after the main run, before the email, plus one unannounced.

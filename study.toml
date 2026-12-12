@@ -188,7 +188,7 @@ output_tokens = 300
 max_output_tokens = 4096       # recorded but not applied: the CLI has no flag for it
 effort = "low"
 
-[models."claude-cli:claude-opus-5-5"]
+[models."claude-cli:claude-opus-5-5"]  # planned, not run in v3
 usd_per_mtok = [4.0, 20.0]     # Anthropic list price, Dec 2026
 output_tokens = 300
 max_output_tokens = 4096       # recorded but not applied: the CLI has no flag for it
@@ -271,7 +271,7 @@ models = ["claude-cli:claude-sonnet-5-5"]
 
 # Other models on the main arms, one call each, compared with main's call 0 (rule 9). Same prompt
 # for every model; cross-api skips a model whose API key is not set.
-[runs.cross-claude]
+[runs.cross-claude]  # planned, not run in v3
 arms = ["S1", "S2", "S3", "S4", "C0", "N"]
 personas = 100
 calls = 1

@@ -148,7 +148,7 @@ Commit `8cbf3be` changed only line endings and file mode in `docs/PREREG.md` and
 
 ## v2, real attitudes and lean code (12 Dec)
 
-v1 had about 4,400 lines of code and caricature personas. A 120-call pilot found that personas do interact with the statements and the ranking holds for high and low trust. But one assigned trust line explained 90 to 97% of the trust and buy again answers (about 19% in humans, see v2-19). v2 tests whether personas built from real attitude data change that. Its rules are in `docs/PREREG-v2.md`, fixed before any v2 call.
+v1 had 5,451 lines of Python and caricature personas. A 120-call pilot found that personas do interact with the statements and the ranking holds for high and low trust. But one assigned trust line explained 90 to 97% of the trust and buy again answers (about 19% in humans, see v2-19). v2 tests whether personas built from real attitude data change that. Its rules are in `docs/PREREG-v2.md`, fixed before any v2 call.
 
 **v1 frozen** `v2-1`\
 v1 lives at tag `v1` and rebuilds byte for byte, with its outputs in `results/v1/`. So the v1-only code could leave the tree, and Python went from 5,451 to 2,498 lines.
@@ -217,7 +217,7 @@ The matched personas are v1's 100 households in the same order. Their CONBUS and
 
 ## v3, labelled measures and more models (12 Dec)
 
-v2's primary measure was a 0 to 100 number labelled only at the ends, and answers bunched on 60, 75 and 80. v3 changes the measures and adds more models. Its rules are in `docs/PREREG-v3.md`, committed before any v3 call.
+v2's primary measure was a 0 to 100 number labelled only at the ends, and answers bunched on 60, 70 and 80. v3 changes the measures and adds more models. Its rules are in `docs/PREREG-v3.md`, committed before any v3 call.
 
 **v2 frozen** `v3-1`\
 v2 lives at tag `v2` and rebuilds byte for byte, so its numeric-scale code left the tree. v3 writes to `results/v3/`.
@@ -247,4 +247,7 @@ The prompt is identical across models, and caching is taken only where it's auto
 Kept in the raw replies and not scored. I deferred similarity scoring (it needs an embedding API) and rejected coding by a second model, which would add its opinion to the measure.
 
 **Runs** `v3-11`\
-v2's main, recall, demographics, placebo and no-persona runs plus three cross-model runs, with no pilots. Failed replies are retried once and a run resumes at no extra cost, so I rejected a v3 pilot.
+Planned as v2's main, recall, demographics, placebo and no-persona runs plus three cross-model runs, with no pilots. Four of them were cut (v3-12). Failed replies are retried once and a run resumes at no extra cost, so I rejected a v3 pilot.
+
+**Runs cut to finish in time** `v3-12`\
+On 12 Dec, after main had started, I cut the recall, demographics, placebo and cross-claude runs to finish within the deadline (PREREG-v3 amendment). v2's results stand for the rules those runs feed (2, 6 and 7). The backstory run was already dropped (v3-4), and the Claude Opus 5.5 run went with cross-claude. v3 ran main, none, cross-anthropic and cross-api.
