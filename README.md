@@ -12,7 +12,7 @@ v1 recommended statement 4 (recall the affected units, halt shipments today). It
 
 ## Why v2
 
-A cold review of v1 found two weak points: the code was larger than the job (about 4,400 lines), and the personas were caricatures. Each v1 persona carried demographics from an energy survey plus one assigned line on trust in big business. A pilot showed that line alone explained 90-97% of the variance in trust answers (in human data, persona attributes explain about 19%; DECISIONS v2-19), and every low-trust persona answered 2 or 3 out of 10.
+A review of v1 found two weak points: the code was larger than the job (about 4,400 lines), and the personas were caricatures. Each v1 persona carried demographics from an energy survey plus one assigned line on trust in big business. A pilot showed that line alone explained 90-97% of the variance in trust answers (in human data, persona attributes explain about 19%; DECISIONS v2-19), and every low-trust persona answered 2 or 3 out of 10.
 
 v2 keeps the same 100 households, frame and questions, and replaces the assigned trust line with real attitudes: each household is matched to a respondent in the 2024 General Social Survey (GSS), and that person's own answers on confidence in major companies, confidence in the press, trust in people and business leaders' motives become the persona's attitude lines. The attitudes keep their real correlations with each other and with demographics. Party is stored for checks but never shown to the model.
 
@@ -76,6 +76,8 @@ make results                # offline, from results/raw
 
 ## Limits
 
+- One model family so far: every number is Claude Sonnet 5.5. The no-persona run gives the same order at similar levels (statement 4 at 75.4, statement 1 at 72.2, 25 calls each), so the ranking is largely the model's own view of the statements; the personas change how strongly, and for whom, not which statement wins. The cross-model run (rule 9) is built to test this and has not been run.
+- The v2 rules were written after v1 had answered on the same model and prompt, so they test the persona change, not the recommendation afresh.
 - Stated intentions, not behaviour. Real recall response is far lower than any simulated number here.
 - The GSS donor answers are real, but they belong to a similar person, not the household itself. The donor pool is the 571 GSS 2024 respondents who answered all four attitude items and every match field; 84 donors cover the 100 households.
 - The Claude CLI adds its own context to each call (an account reminder, the date, working folder and model name), identical across arms; the API adapters send only our prompt.
