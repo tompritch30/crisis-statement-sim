@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-Mode = Literal["full", "demographics", "none", "placebo", "backstory"]
+Mode = Literal["full", "demographics", "none", "placebo"]
 
 
 class _Frozen(BaseModel):
@@ -60,7 +60,6 @@ class Personas(_Frozen):
     demographics: str
     full: str
     attitudes: dict[str, dict[int, str]]
-    backstory: dict[str, dict[int, str]]  # the same codes as experience lines (mode "backstory")
     party_check: PartyCheck
     sources: dict[Literal["recs", "gss"], Source]
 
@@ -108,8 +107,6 @@ class Analysis(_Frozen):
     placebo: str
     cross_model: tuple[str, ...]
     caricature_max: float
-    backstory: str
-    human_r2: float
     indicative_below: int
     shuffles: int = Field(gt=0)
     index: Index
@@ -141,7 +138,7 @@ class Config(_Frozen):
             if run.personas > self.personas.size:
                 problems.append(f"run {name!r} asks for {run.personas} personas of {self.personas.size}")
         a = self.analysis
-        runs = [a.main, a.placebo, a.recall_run, a.backstory, *a.modes.values(), *a.cross_model]
+        runs = [a.main, a.placebo, a.recall_run, *a.modes.values(), *a.cross_model]
         problems += [f"analysis: unknown run {r!r}" for r in runs if r not in self.runs]
         if set(a.modes) != {"none", "demographics", "full"}:
             problems.append("analysis.modes needs none, demographics and full")
@@ -157,9 +154,6 @@ class Config(_Frozen):
             problems.append(f"index: {a.index.key!r} is a question's key")
         keys = scored | {a.index.key}
         problems += [f"analysis: unknown item {i!r}" for i in (a.primary, a.trust, *a.items) if i not in keys]
-        p = self.personas
-        if {k: set(v) for k, v in p.backstory.items()} != {k: set(v) for k, v in p.attitudes.items()}:
-            problems.append("personas: needs a backstory line for every attitude code")
         checked = (a.subgroup, self.personas.party_check.attitude)
         problems += [f"unknown attitude {x!r}" for x in checked if x not in self.personas.attitudes]
         if problems:

@@ -85,10 +85,6 @@ def test_render_modes_and_the_placebo_half(study: tuple[Config, list[ps.Persona]
         assert "major companies" in full
         assert "major companies" not in demo
         assert ps.render(persona, "none", p) == p.none
-        story = ps.render(persona, "backstory", p)
-        assert story.startswith(demo)
-        assert story != full
-        assert "major companies" not in story
         assert ps.render(persona, "placebo", p).endswith(p.placebo) is persona.placebo
     assert sum(x.placebo for x in personas) == len(personas) // 2
 
@@ -99,17 +95,9 @@ def test_committed_personas_are_v1_households_with_real_donor_answers(real_cfg: 
     assert [x.household.doeid for x in personas] == v1
     assert max(np.bincount([x.donor_id for x in personas])) <= real_cfg.personas.max_donor_uses
     for x in personas:
-        for mode in ("placebo", "backstory"):
-            text = ps.render(x, mode, real_cfg.personas)
-            assert 100 <= len(text.split()) <= 170
-            assert not any(word in text for word in ("Democrat", "Republican", "liberal", "conservative"))
-    lines = [line for codes in real_cfg.personas.backstory.values() for line in codes.values()]
-    assert not any("survey" in line.lower() or "confidence" in line for line in lines)
-    # Persona 4's donor: a great deal of confidence in major companies; most people can be trusted.
-    assert personas[4].attitudes["conbus"] == personas[4].attitudes["trust"] == 1
-    story = ps.render(personas[4], "backstory", real_cfg.personas)
-    assert "usually sorted it out for me" in story
-    assert "have been straight with me" in story
+        text = ps.render(x, "placebo", real_cfg.personas)
+        assert 100 <= len(text.split()) <= 170
+        assert not any(word in text for word in ("Democrat", "Republican", "liberal", "conservative"))
 
 
 def test_personas_command_refuses_a_download_that_is_not_the_pinned_one(tmp_path: Path) -> None:
@@ -124,7 +112,6 @@ def test_config_rejects_runs_beyond_the_personas_and_rules_on_arms_main_lacks(re
     data["runs"]["main"]["personas"] = 101
     data["analysis"]["slope"] = ["S1", "S9"]
     data["analysis"]["index"]["weights"]["reaction"] = 1
-    del data["personas"]["backstory"]["trust"]["3"]
     problems = r"asks for 101 personas of 100(?s:.*)arm 'S9' is not in 'main'(?s:.*)'reaction' is not a choice(?s:.*)"
-    with pytest.raises(ValueError, match=problems + "backstory line for every"):
+    with pytest.raises(ValueError, match=problems):
         Config.model_validate(data)

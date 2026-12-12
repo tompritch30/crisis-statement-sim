@@ -1,6 +1,6 @@
 """`results/RESULTS.md`, `results/results.json` and one chart, from the raw replies, offline.
 
-The report applies docs/PREREG-v3.md rules 1-10 and opens with one line per rule. Each section
+The report applies docs/PREREG-v3.md rules 1-9 and opens with one line per rule. Each section
 draws its bootstrap from its own seed (study seed + section title), so adding or reordering
 sections changes no other section's numbers. Sections whose runs have no answers say "not run
 yet". Before writing, every raw file and output is checked for secrets and private paths
@@ -24,7 +24,7 @@ from statement_sim.personas import Persona
 from statement_sim.run import Record, cells, load
 
 _FIRST = ("recommendation", "recall held constant", "denial lowest", "persona effects kept", "less caricature")
-_LATER = ("personas add spread", "placebo", "by subgroup", "cross-model, reported only", "backstory less caricature")
+_LATER = ("personas add spread", "placebo", "by subgroup", "cross-model, reported only")
 RULES = dict(enumerate((*_FIRST, *_LATER), 1))
 _VERDICT = {True: "PASS", False: "FAIL"}
 
@@ -150,29 +150,6 @@ def build(cfg: Config, records: dict[str, list[Record]], personas: list[Persona]
         return _table(["measure", "value"], [[k, v] for k, v in s.items()], intro)
 
     section("How much persona fields explain: rule 5", [a.main], variance_body)
-
-    def backstory_body(r: np.random.Generator) -> list[str]:
-        story = runs[a.backstory]
-        full = main[(main["call"] == 0) & main["arm"].isin(set(story["arm"]))]
-        numbers["rule10"] = s = {
-            mode: an.variance_share(d, a.trust, fields, match, r, a.shuffles)
-            for mode, d in (("full", full), ("backstory", story))
-        }
-        f, b = s["full"]["r2"], s["backstory"]["r2"]
-        ok = b < f and abs(b - a.human_r2) < abs(f - a.human_r2) and b > s["backstory"]["shuffled_p95"]
-        rules[10] = (
-            f"{_VERDICT[ok]}. R² of {a.trust} on persona fields: backstory {b:.3f}, full {f:.3f} (same arms, call 0); "
-            f"needs lower than full, nearer {a.human_r2} and > shuffled 95th pct {s['backstory']['shuffled_p95']:.3f}"
-        )
-        intro = (
-            f"As rule 5, on the {a.backstory} run's arms and call 0 of {a.main} (full persona text), so the two "
-            f"compare like for like. Human reference: about {a.human_r2}."
-        )
-        return _table(
-            ["measure", "full", "backstory"], [[k, v, s["backstory"][k]] for k, v in s["full"].items()], intro
-        )
-
-    section("Backstory persona text: rule 10", [a.backstory, a.main], backstory_body)
 
     def modes_body(_: np.random.Generator) -> list[str]:
         mode_df = {m: main if name == a.main else runs[name] for m, name in a.modes.items()}

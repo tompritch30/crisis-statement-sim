@@ -210,3 +210,5 @@ Newest at the bottom. One dated entry per working session: who, what, decisions,
 **Prior art**: fully labelled scales (Krosnick and Presser 2010) and unit weights for an index (Dawes 1979) adopted as method; Anthology backstories (Moon et al. 2024) adopted as a rendering, with hand-written lines instead of model-written ones.
 
 **Evidence**: `git checkout v2 && make results` output `cmp`-identical to `results/v2/`; gates green (ruff, ruff format, mypy strict, pytest 82 passed); CI green after each push.
+
+2026-12-12: backstory persona mode and rule 10 removed from code, config and tests before the backstory run ever ran (owner decision, DECISIONS v3-4): the experience lines were invented wording, not survey data (the survey asked about confidence, not experiences), and the companies line describes a product fault being sorted out, close to the scenario tested, so it could lead the answers.
