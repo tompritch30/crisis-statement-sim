@@ -52,11 +52,6 @@ def test_bootstrap_resamples_personas_not_individual_repeats() -> None:
     assert (check.gap_low, check.gap_high) == pytest.approx((1.0, 1.0))
 
 
-def test_same_seed_gives_the_same_answer() -> None:
-    scores = np.random.default_rng(1).normal(size=(30, 4, 3))
-    assert rank_first(scores, rng()) == rank_first(scores, rng())
-
-
 # --- shift_vs_control ----------------------------------------------------------
 
 

@@ -68,19 +68,15 @@ def test_bad_replies_get_a_typed_failure_and_no_answer(text: str, failure: Failu
 
 
 @pytest.mark.parametrize(
-    ("stop_reason", "failure"), [("refusal", Failure.REFUSED), ("max_tokens", Failure.TRUNCATED)]
+    ("stop_reason", "failure"),
+    [("refusal", Failure.REFUSED), ("max_tokens", Failure.TRUNCATED), (None, None), ("end_turn", None)],
 )
-def test_the_backend_stop_reason_overrides_whatever_text_came_back(
-    stop_reason: str, failure: Failure
+def test_a_refused_or_cut_off_stop_reason_overrides_whatever_text_came_back(
+    stop_reason: str | None, failure: Failure | None
 ) -> None:
     # A refused or cut-off reply can still hold valid-looking JSON; it is not an answer.
     parsed = parse_reply(reply(), stop_reason=stop_reason)
-    assert (parsed.failure, parsed.answer) == (failure, None)
-
-
-@pytest.mark.parametrize("stop_reason", [None, "end_turn", "tool_use"])
-def test_a_normal_stop_reason_leaves_the_reply_to_the_parser(stop_reason: str | None) -> None:
-    assert parse_reply(reply(), stop_reason=stop_reason).answer is not None
+    assert (parsed.failure, parsed.answer is None) == (failure, failure is not None)
 
 
 @pytest.mark.parametrize(

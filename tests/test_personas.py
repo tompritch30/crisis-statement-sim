@@ -143,10 +143,7 @@ def test_the_persona_text_is_the_rendered_household_and_trust(households: list[H
 )
 def test_every_decoded_field_reaches_the_text(change: dict[str, object]) -> None:
     assert persona_text(household(**change), "high") != persona_text(household(), "high")
-
-
-def test_trust_reaches_the_text() -> None:
-    assert persona_text(household(), "high") != persona_text(household(), "low")
+    assert persona_text(household(**change), "low") != persona_text(household(**change), "high")
 
 
 # --- sample vs frame ---------------------------------------------------------

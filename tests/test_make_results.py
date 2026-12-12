@@ -4,15 +4,12 @@ and its leak gate."""
 import json
 import math
 import re
-import shutil
 import tempfile
 from pathlib import Path
 
 import pytest
 
 from scripts.make_results import (
-    NOT_ENOUGH,
-    NOT_RUN,
     PREDICTED,
     STOPPED_EXIT,
     build,
@@ -29,7 +26,6 @@ from tests.test_analysis import record
 ROOT = Path(__file__).resolve().parents[1]
 PREREG = ROOT / "docs" / "PREREG.md"
 PERSONAS = ROOT / "data" / "personas.jsonl"
-PILOT = ROOT / "results" / "raw" / "pilot-free-text-first.jsonl"  # C0, N, S4 x personas 0-9
 
 # --- leak gate ------------------------------------------------------------------------
 
@@ -74,41 +70,10 @@ def test_leak_gate_passes_ordinary_replies_and_json_escapes() -> None:
 # --- end to end -------------------------------------------------------------------------
 
 
-def test_partial_main_from_pilot_replies_reports_what_exists_and_marks_it_provisional(tmp_path: Path) -> None:
-    raw, out = tmp_path / "raw", tmp_path / "out"
-    raw.mkdir()
-    shutil.copy(PILOT, raw / "main.jsonl")
-    assert main(raw, out, PERSONAS) == 0
-    numbers = json.loads((out / "results.json").read_text(encoding="utf-8"))
-
-    # Independent of the package: S4 minus C0 per persona straight from the stored JSON answers.
-    stored = [json.loads(line) for line in PILOT.read_text(encoding="utf-8").splitlines()]
-    score = {(r["arm_id"], r["persona_id"]): r["answer"]["check_or_contact"] for r in stored}
-    expected = sum(score[("S4", p)] - score[("C0", p)] for p in range(10)) / 10
-    assert numbers["rule1.S4.shift"] == pytest.approx(expected, abs=1e-4)
-    assert numbers["rule1.S4.n"] == 10
-    assert numbers["rule1.provisional"] is True
-    assert (numbers["runs.main.cells"], numbers["runs.main.planned"], numbers["runs.retest.cells"]) == (
-        30,
-        600,
-        0,
-    )
-    assert numbers["main.S1.n"] == 0
-    assert not any(
-        k.startswith(("rule2.", "rule3.", "rule4.", "rule5.", "rule6.", "rule8.")) for k in numbers
-    )
-    markdown = (out / "RESULTS.md").read_text(encoding="utf-8")
-    assert NOT_RUN in markdown
-    assert NOT_ENOUGH in markdown  # main has started, but S1-S3 are empty, so no ranking
-    assert (out / "primary_by_statement.png").stat().st_size > 0
-    assert (out / "primary_histogram.png").stat().st_size > 0
-    openers = ("I want to know", "I'd want to know", "I'd like to know", "Tell me", "Which")
-    assert numbers["needs.main.echo_openers"] == sum(
-        r["answer"]["still_want"].startswith(openers) for r in stored
-    )
-    assert numbers["main.primary.share_multiple_of_5"] == pytest.approx(
-        sum(r["answer"]["check_or_contact"] % 5 == 0 for r in stored) / len(stored), abs=1e-4
-    )
+def test_make_results_rebuilds_the_committed_results_byte_for_byte(tmp_path: Path) -> None:
+    assert main(ROOT / "results" / "raw", tmp_path, PERSONAS) == 0
+    for name in ("RESULTS.md", "results.json"):
+        assert (tmp_path / name).read_bytes() == (ROOT / "results" / name).read_bytes(), name
 
 
 def _write(path: Path, records: list[Record]) -> None:
@@ -199,11 +164,9 @@ def test_a_full_synthetic_study_reaches_every_rule(tmp_path: Path) -> None:
     raw = tmp_path / "raw"
     raw.mkdir()
     _synthetic_runs(raw, MAIN_BASE)
-    built = build(load(raw, PERSONAS))
-    numbers, markdown = built.report.numbers, "\n".join(built.report.lines)
-    assert not built.stopped
-    assert NOT_RUN not in markdown
-    assert NOT_ENOUGH not in markdown
+    report = build(load(raw, PERSONAS))
+    numbers, markdown = report.numbers, "\n".join(report.lines)
+    assert not report.stopped
     assert not any(v for k, v in numbers.items() if k.endswith(".provisional"))
 
     assert numbers["rule7.passes"] is True
@@ -316,7 +279,7 @@ def test_rule_7_failing_stops_the_report_after_rule_7_and_exits_non_zero(tmp_pat
 def test_results_refuse_to_write_when_a_raw_file_leaks(tmp_path: Path) -> None:
     raw, out = tmp_path / "raw", tmp_path / "out"
     raw.mkdir()
-    shutil.copy(PILOT, raw / "main.jsonl")
+    _synthetic_runs(raw, MAIN_BASE)
     (raw / "other.jsonl").write_text('{"raw_text": "see /home/someone/x"}\n', encoding="utf-8")
     assert main(raw, out, PERSONAS) == 1
     assert not out.exists()

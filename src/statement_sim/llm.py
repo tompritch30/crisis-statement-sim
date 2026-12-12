@@ -18,8 +18,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
-import anthropic
-from anthropic.types import OutputConfigParam
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 DEFAULT_USAGE_LOG = Path("data/usage.jsonl")
@@ -33,10 +31,6 @@ HARNESS_VERSION = "2"
 # Claude Code (2.1.275+) caches the system text above a line holding only this marker
 # separately and strips the line before the model sees it.
 _CLI_CACHE_BOUNDARY = "__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__"
-
-# Range and length keywords are left out of API schemas: structured outputs on the
-# Messages API do not document support for them, and the parser enforces them anyway.
-_API_UNSUPPORTED_SCHEMA_KEYS = frozenset({"minimum", "maximum", "minLength", "maxLength"})
 
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
 
@@ -55,11 +49,11 @@ class CompletionRequest(BaseModel):
     `json_schema`, when set, asks the backend to constrain the reply to that schema;
     the reply text is then the JSON object.
 
-    `temperature` must stay None for the backends here: since API version
-    2026-10-21 the Messages API rejects sampling parameters on every model, the
-    installed SDK no longer accepts them, and the CLI has no flag. Repeats vary
-    at the model's default sampling. Backends refuse a set value rather than
-    silently dropping it, so no run claims a temperature it did not use.
+    `temperature` must stay None: current Claude models reject sampling parameters
+    and the CLI has no flag for them. Repeats vary at the model's default sampling.
+    The backend refuses a set value rather than silently dropping it, so no run
+    claims a temperature it did not use. `max_tokens` keys the cache but the CLI
+    cannot apply it.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -107,10 +101,6 @@ class Backend(Protocol):
 
 class BackendError(RuntimeError):
     """The model call failed; the message carries what the backend reported."""
-
-
-class MissingApiKeyError(BackendError):
-    pass
 
 
 class UnsupportedSamplingError(ValueError):
@@ -188,7 +178,7 @@ def _cli_env() -> dict[str, str]:
 class ClaudeCliBackend:
     """Calls a logged-in Claude Code CLI headless (`claude -p`).
 
-    Isolation, checked by `scripts/probe_context.py`: `--system-prompt` replaces Claude
+    Isolation, checked by a probe call (docs/DECISIONS.md row 8): `--system-prompt` replaces Claude
     Code's own prompt, `--safe-mode` keeps the local user's CLAUDE.md, memory, skills, hooks
     and MCP servers out (without it ~6,700 tokens of them reach every call),
     `--strict-mcp-config` and `--tools ""` leave the model no tools, and each call runs
@@ -200,9 +190,9 @@ class ClaudeCliBackend:
     live when the model cannot fill the schema: subtype "success", prose in `result`)
     returns the prose instead, for the caller to classify.
 
-    Known differences from the API backend: no max_tokens flag, so `request.max_tokens`
-    is NOT applied (it still keys the cache); thinking runs at CLI defaults.
-    `input_tokens` counts fresh, cache-write and cache-read prompt tokens together.
+    The CLI has no max_tokens flag, so `request.max_tokens` is NOT applied (it still
+    keys the cache); thinking runs at CLI defaults. `input_tokens` counts fresh, cache-write
+    and cache-read prompt tokens together.
     """
 
     name = "claude-cli"
@@ -297,75 +287,6 @@ class ClaudeCliBackend:
             + usage.cache_read_input_tokens,
             output_tokens=usage.output_tokens,
             cost_usd=parsed.total_cost_usd,
-            backend=self.name,
-        )
-        _append_usage(self._usage_log, request, completion, latency_s)
-        return completion
-
-
-def _without_unsupported_keys(schema: Any) -> Any:
-    if isinstance(schema, dict):
-        return {
-            key: _without_unsupported_keys(value)
-            for key, value in schema.items()
-            if key not in _API_UNSUPPORTED_SCHEMA_KEYS
-        }
-    if isinstance(schema, list):
-        return [_without_unsupported_keys(item) for item in schema]
-    return schema
-
-
-class AnthropicApiBackend:
-    """Calls the Messages API with the key in ANTHROPIC_API_KEY. Applies max_tokens, effort and json_schema.
-
-    On current models thinking is on by default and counts against max_tokens,
-    so a small max_tokens can cut a reply short. `cost_usd` is left None:
-    prices change, and tokens in the usage log are the record. Not yet run live.
-    """
-
-    name = "anthropic-api"
-    version = f"anthropic-python {anthropic.__version__}"
-
-    def __init__(self, usage_log: Path = DEFAULT_USAGE_LOG, base_url: str | None = None) -> None:
-        api_key = os.environ.get("ANTHROPIC_API_KEY")
-        if not api_key:
-            raise MissingApiKeyError(
-                "ANTHROPIC_API_KEY is not set. Export it in your shell (never commit it), "
-                "or use ClaudeCliBackend to run through a logged-in Claude Code CLI."
-            )
-        self._client = anthropic.Anthropic(api_key=api_key, base_url=base_url)
-        self._usage_log = usage_log
-
-    def complete(self, request: CompletionRequest) -> Completion:
-        _reject_temperature(request, self.name)
-        output_config: OutputConfigParam = {}
-        if request.effort is not None:
-            output_config["effort"] = request.effort
-        if request.json_schema is not None:
-            output_config["format"] = {
-                "type": "json_schema",
-                "schema": _without_unsupported_keys(request.json_schema),
-            }
-        system = f"{request.system_prefix}\n{request.system}" if request.system_prefix else request.system
-        started = time.monotonic()
-        try:
-            message = self._client.messages.create(
-                model=request.model,
-                system=system,
-                messages=[{"role": "user", "content": request.prompt}],
-                max_tokens=request.max_tokens,
-                output_config=output_config or anthropic.omit,
-            )
-        except anthropic.APIError as exc:
-            raise BackendError(f"Anthropic API call failed: {exc}") from exc
-        latency_s = time.monotonic() - started
-        completion = Completion(
-            text="".join(block.text for block in message.content if block.type == "text"),
-            model=message.model,
-            stop_reason=message.stop_reason,
-            input_tokens=message.usage.input_tokens,
-            output_tokens=message.usage.output_tokens,
-            cost_usd=None,
             backend=self.name,
         )
         _append_usage(self._usage_log, request, completion, latency_s)

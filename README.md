@@ -33,9 +33,17 @@ Full numbers, every check and its verdict: [results/RESULTS.md](results/RESULTS.
 
 1. **Personas** (`personas.py`). 100 households drawn by survey weight from the US Energy Information Administration's 2024 Residential Energy Consumption Survey (public domain), filtered to households that use an air fryer. Each becomes a short first-person profile written by code, not a model. Trust in big business is assigned half high, half low.
 2. **Stimulus** (`stimulus.py`). The same fictional news story for every arm, then one statement per call. Arms: the four statements verbatim, a holding statement as the baseline, a denial as a sanity check.
-3. **Runs** (`scripts/run_study.py`, `runner.py`, `llm.py`). Claude Sonnet 5.5 through the Claude Code CLI with our own system prompt, no tools and a JSON schema. Every reply is cached and committed in `results/raw/`.
+3. **Runs** (`scripts/run_study.py`, `runner.py`, `llm.py`). Claude Sonnet 5.5 through the Claude Code CLI with our own system prompt, no tools and a JSON schema. Every reply is cached locally and committed in `results/raw/`.
 4. **Analysis** (`analysis.py`, `stats.py`, `scripts/make_results.py`). The rules in [docs/PREREG.md](docs/PREREG.md), written and committed before the main run: paired effects against the holding statement, bootstrap over personas, a noise rule from a retest, a recall-held-constant rerun, a rewording check and a persona-free comparison.
-5. **Free text** (`needs.py`). A keyword codebook for what owners still want, checked against an independent model coder in and out of sample.
+5. **Free text** (`needs.py`, `scripts/check_needs.py`). A keyword codebook for what owners still want, checked against an independent model coder in and out of sample.
+
+## Layout
+
+- `src/statement_sim/`: `personas.py`, `stimulus.py` (arms, prompt, reply schema), `responses.py` (reply parsing), `llm.py` (Claude CLI backend and disk cache), `runner.py` (cells, retry, resume), `stats.py` (bootstrap, kappa), `analysis.py` (the PREREG rules), `needs.py` (free-text codebook).
+- `scripts/`: `make_personas.py`, `run_study.py` and `check_needs.py` (the only model calls), `make_results.py` (offline).
+- `tests/`: one file per module, real RECS rows as fixtures, a fake `claude` executable at the model boundary; `test_make_results.py` rebuilds the committed results byte for byte.
+- `results/raw/`: every model reply; `results/`: `RESULTS.md`, `results.json`, the charts and the pilot summary.
+- `docs/`: plan, pre-registration, decisions, agent log, engineering rules, research notes.
 
 ## Reproduce
 
@@ -45,7 +53,9 @@ make results          # rebuilds every table and chart from results/raw, offline
 make test
 ```
 
-To re-run from scratch: `make personas` (downloads the survey file and checks its SHA256), then `uv run python scripts/run_study.py <run>`. That needs a logged-in Claude Code CLI. The Anthropic API backend in `llm.py` exists but hasn't been run live.
+To re-run from scratch: `make personas` (downloads the survey file and checks its SHA256), then `uv run python scripts/run_study.py <run>` and `uv run python -m scripts.check_needs <needs-check|needs-check-holdout>`. That needs a logged-in Claude Code CLI.
+
+Tag `v1` holds the full build, including the agent tooling (guard hook, commit-message check, agent instructions and glossary) and the one-off scripts (pilot summary, CLI context probe) that are no longer in the tree.
 
 ## How the study changed along the way
 
@@ -62,4 +72,4 @@ The pre-registration was not edited after the main run. Commit `8cbf3be` (`chore
 
 ## How it was built
 
-Built with Claude Code agents, one per step, each step reviewed by a separate agent that didn't write it, with an outside "step back" review at each gate and two rounds of critique on the plan before any code. Lint, strict types and tests run on every commit and in CI. The repo is bigger than a one-off script would be because every number is meant to be reproducible from the committed replies and checkable against rules written in advance, and the tests and gates are there to keep that true. [docs/AGENT-LOG.md](docs/AGENT-LOG.md) records what each agent did; [docs/ENGINEERING.md](docs/ENGINEERING.md) holds the rules they worked to.
+Built with Claude Code agents, one per step, each step reviewed by a separate agent that didn't write it, with an outside "step back" review at each gate and two rounds of critique on the plan before any code. Lint, strict types and tests run on every commit and in CI. The tests are there so every number stays reproducible from the committed replies and checkable against rules written in advance. [docs/AGENT-LOG.md](docs/AGENT-LOG.md) records what each agent did; [docs/ENGINEERING.md](docs/ENGINEERING.md) holds the rules they worked to.

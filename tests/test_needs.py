@@ -34,6 +34,8 @@ from statement_sim.needs import (
         ("I want to know what actually went wrong with it.", {"cause"}),
         ("Also what exactly was wrong with it.", {"cause"}),
         ("Are any of their other products at risk too?", {"other_products"}),
+        ("Refund please, and what caused it?", {"refund_replacement", "cause"}),  # no "other"
+        ("No idea.", {"other"}),
         # Negatives: words that look like a need but are not one.
         ("I want to know what they knew and when.", {"other"}),  # a past "when" is not a timeline
         ("And how long they sat on it.", {"other"}),  # nor a past "how long"
@@ -45,12 +47,6 @@ from statement_sim.needs import (
 )
 def test_the_codebook_labels_hand_written_answers(text: str, expected: set[str]) -> None:
     assert code(text) == expected
-
-
-def test_other_is_only_coded_when_no_named_need_is() -> None:
-    assert code("Refund please, and what caused it?") == {"refund_replacement", "cause"}
-    assert "other" not in code("Refund please, and what caused it?")
-    assert code("No idea.") == {"other"}
 
 
 def test_shares_count_each_need_once_per_answer() -> None:

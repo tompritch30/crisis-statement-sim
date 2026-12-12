@@ -22,7 +22,7 @@ from statement_sim.responses import Action, Answer, Failure, Parsed, parse_reply
 from statement_sim.stimulus import NO_PERSONA, Arm, Prompt, build_prompt
 
 MAX_ATTEMPTS = 2  # the first try plus one retry on a rejected reply
-# Applied by the API backend only (the CLI has no flag); generous because thinking counts against it.
+# The CLI cannot apply it, but it is part of every request and cache key, so it stays as run.
 MAX_TOKENS = 4096
 
 

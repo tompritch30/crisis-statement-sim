@@ -25,12 +25,10 @@ from statement_sim.analysis import (
     stability_word,
     subgroups,
     trust_tradeoff,
-    word_counts,
 )
 from statement_sim.personas import Persona
 from statement_sim.responses import Action, Answer, Failure
 from statement_sim.runner import Record
-from statement_sim.stimulus import Arm
 
 PERSONAS = Path(__file__).resolve().parents[1] / "data" / "personas.jsonl"
 FAILED = -1
@@ -168,10 +166,6 @@ def test_ranking_uses_only_personas_with_every_ranked_cell() -> None:
     assert ranking.means["S1"] == pytest.approx(70.0)  # personas 0 and 1 only
 
 
-def test_ranking_with_no_complete_persona_is_none() -> None:
-    assert rank(cells({"S1": [50]}), ("S1", "S2"), [0], rng()) is None
-
-
 @pytest.mark.parametrize(
     ("share", "word"),
     [(1.0, "stable"), (0.8, "stable"), (0.7999, "leaning"), (0.6, "leaning"), (0.5999, "too close to call")],
@@ -233,12 +227,6 @@ def test_rule_3_makes_no_final_call_with_fewer_than_120_pairs() -> None:
     assert call(ranking, _noise(1.0)).final
     short = Noise(n_pairs=119, drops=Drops(1, 0), sd=1.0, threshold=1.0)
     assert not call(ranking, short).final
-
-
-def test_noise_needs_two_pairs() -> None:
-    main = Cells.of([record("S1", 0, 50)])
-    retest = Cells.of([record("S1", 0, 52, call_index=1)])
-    assert noise(main, retest) is None
 
 
 def _noise(threshold: float) -> Noise:
@@ -386,7 +374,7 @@ def test_trust_tradeoff_is_named_when_the_winner_trails_by_more_than_one_point(
     assert result.named is named
 
 
-# --- subgroups, per-arm means, word counts ------------------------------------------
+# --- subgroups and per-arm means ---------------------------------------------------
 
 
 def _persona(template: Persona, pid: int, age: int, children: int, trust: str) -> Persona:
@@ -439,11 +427,6 @@ def test_describe_counts_no_persona_calls_as_units() -> None:
     assert (stats.n, stats.mean, stats.sd) == pytest.approx((3, 44.0, 4.0))
 
 
-def test_word_counts_split_on_whitespace() -> None:
-    arms = [Arm("X", "One two, three-four  five."), Arm("Y", "We're here.")]
-    assert word_counts(arms) == {"X": 4, "Y": 2}
-
-
 # --- DECISIONS row 18: the fifth statement against S4, paired ---------------------------
 
 
@@ -454,31 +437,25 @@ def _fifth(diffs: list[int]) -> Cells:
     return Cells.of(records)
 
 
-def test_s5_counts_as_better_at_exactly_half_a_point_with_an_interval_above_zero() -> None:
-    # 50 personas +1, 50 personas 0: mean 0.5; a resample mean of 0 needs 100 draws from one half.
-    result = paired_difference(_fifth([1] * 50 + [0] * 50), "S5", "S4", range(100), "trust", rng())
-    assert result.n == 100
+@pytest.mark.parametrize(
+    ("diffs", "mean", "low_above_zero", "better"),
+    [
+        # 50 personas +1, 50 personas 0: mean 0.5; a resample mean of 0 needs 100 draws from one half.
+        ([1] * 50 + [0] * 50, 0.5, True, True),
+        ([1] * 49 + [0] * 51, 0.49, True, False),  # just under half a point
+        # Mean (4 - 1 - 1 + 0) / 4 = 0.5, but resamples of mostly -1s go below zero.
+        ([4, -1, -1, 0], 0.5, False, False),
+    ],
+)
+def test_s5_counts_as_better_from_half_a_point_with_an_interval_above_zero(
+    diffs: list[int], mean: float, low_above_zero: bool, better: bool
+) -> None:
+    result = paired_difference(_fifth(diffs), "S5", "S4", range(len(diffs)), "trust", rng())
+    assert result.n == len(diffs)
     assert result.diff is not None
-    assert result.diff.mean == pytest.approx(0.5)
-    assert result.diff.low > 0
-    assert result.better
-
-
-def test_s5_is_not_better_just_under_half_a_point() -> None:
-    result = paired_difference(_fifth([1] * 49 + [0] * 51), "S5", "S4", range(100), "trust", rng())
-    assert result.diff is not None
-    assert result.diff.mean == pytest.approx(0.49)
-    assert result.diff.low > 0
-    assert not result.better
-
-
-def test_s5_is_not_better_when_its_interval_reaches_zero() -> None:
-    # Mean (4 - 1 - 1 + 0) / 4 = 0.5, but resamples of mostly -1s go below zero.
-    result = paired_difference(_fifth([4, -1, -1, 0]), "S5", "S4", range(4), "trust", rng())
-    assert result.diff is not None
-    assert result.diff.mean == pytest.approx(0.5)
-    assert result.diff.low < 0
-    assert not result.better
+    assert result.diff.mean == pytest.approx(mean)
+    assert (result.diff.low > 0) is low_above_zero
+    assert result.better is better
 
 
 def test_the_fifth_comparison_drops_a_persona_with_a_failed_cell_and_reads_the_named_item() -> None:

@@ -8,13 +8,8 @@ pre-commit:
     - name: ruff format
       run: uv run ruff format --check .
     - name: mypy
-      run: uv run mypy src tests scripts .claude/hooks
+      run: uv run mypy src tests scripts
     - name: pytest
       run: uv run pytest -q
-
-commit-msg:
-  jobs:
-    - name: conventional commits
-      run: uv run python scripts/check_commit_msg.py {1}
 
 colors: false

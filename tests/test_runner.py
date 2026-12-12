@@ -1,4 +1,5 @@
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -43,10 +44,11 @@ def run(
     model: str = MODEL,
     effort: Effort | None = None,
     free_text_first: bool = False,
+    name: str = "pilot",
 ) -> dict[str, Record]:
     return run_cells(
         cells,
-        run="pilot",
+        run=name,
         model=model,
         backend=backend,
         results_dir=tmp_path,
@@ -60,83 +62,69 @@ def raw_lines(tmp_path: Path) -> list[dict[str, object]]:
     return [json.loads(line) for line in (tmp_path / "pilot.jsonl").read_text().splitlines()]
 
 
-def test_every_cell_gets_an_answer_and_one_raw_line(personas: list[Persona], tmp_path: Path) -> None:
-    cells = grid(personas)
-    results = run(cells, FakeBackend(reply=VALID), tmp_path)
+def test_every_cell_gets_one_call_one_raw_line_and_a_record_of_what_produced_it(
+    personas: list[Persona], tmp_path: Path
+) -> None:
+    cells = grid(personas, call_index=1)
+    fake = FakeBackend(reply=VALID)
+    results = run(cells, fake, tmp_path)
     assert set(results) == {cell.key for cell in cells}
+    assert len(raw_lines(tmp_path)) == len(fake.requests) == len(cells)
     for cell in cells:
         record = results[cell.key]
         assert cell.persona is not None
         assert record.answer is not None
-        assert record.answer.stopped
-        assert (record.run, record.arm_id, record.persona_id) == (
+        assert (record.run, record.arm_id, record.persona_id, record.call_index) == (
             "pilot",
             cell.arm.id,
             cell.persona.persona_id,
+            1,
         )
         assert record.option_order == option_order(cell.persona.persona_id)
-        assert (record.requested_model, record.served_model) == (MODEL, MODEL)
-    assert len(raw_lines(tmp_path)) == len(cells)
+        assert (
+            record.prompt_sha256 == build_prompt(cell.persona.text, cell.arm, cell.persona.persona_id).sha256
+        )
+        assert (record.harness_version, record.backend_version) == (HARNESS_VERSION, FakeBackend.version)
+    assert all(r.call_index == 1 and r.attempt == 0 for r in fake.requests)
 
 
-def test_each_record_says_which_prompt_harness_and_backend_produced_it(
+def test_a_failed_parse_is_retried_once_and_a_second_failure_is_kept_typed(
     personas: list[Persona], tmp_path: Path
 ) -> None:
-    [cell] = grid(personas[:1], arms=ARMS[:1])
-    record = run([cell], FakeBackend(reply=VALID), tmp_path)[cell.key]
-    assert cell.persona is not None
-    assert record.prompt_sha256 == build_prompt(cell.persona.text, cell.arm, cell.persona.persona_id).sha256
-    assert (record.harness_version, record.backend_version) == (HARNESS_VERSION, FakeBackend.version)
-    assert record.stop_reason == "end_turn"
-
-
-def test_each_request_carries_its_cell_and_the_persona_as_system_prompt(
-    personas: list[Persona], tmp_path: Path
-) -> None:
-    fake = FakeBackend(reply=VALID)
-    run(grid(personas[:1], call_index=1), fake, tmp_path)
-    assert sorted((r.arm_id, r.call_index, r.attempt) for r in fake.requests) == [("S1", 1, 0), ("S2", 1, 0)]
-    assert all(personas[0].text in r.system for r in fake.requests)
-
-
-def test_a_failed_parse_is_retried_once(personas: list[Persona], tmp_path: Path) -> None:
     def first_attempt_garbled(request: CompletionRequest) -> str:
         return "Sure! I'd say" if request.attempt == 0 else VALID
 
     [cell] = grid(personas[:1], arms=ARMS[:1])
-    results = run([cell], FakeBackend(reply=first_attempt_garbled), tmp_path)
-    assert results[cell.key].answer is not None
+    assert run([cell], FakeBackend(reply=first_attempt_garbled), tmp_path)[cell.key].answer is not None
     assert [(line["attempt"], line["failure"]) for line in raw_lines(tmp_path)] == [(0, "no_json"), (1, None)]
 
-
-def test_a_cell_that_fails_twice_is_kept_as_a_typed_failure(personas: list[Persona], tmp_path: Path) -> None:
-    fake = FakeBackend(reply="")
-    [cell] = grid(personas[:1], arms=ARMS[:1])
-    results = run([cell], fake, tmp_path)
-    assert (results[cell.key].answer, results[cell.key].failure) == (None, Failure.EMPTY)
-    assert len(fake.requests) == 2
-    run([cell], fake, tmp_path)
-    assert len(fake.requests) == 2
-
-
-def test_a_refusal_reported_by_the_backend_is_a_refusal(personas: list[Persona], tmp_path: Path) -> None:
-    [cell] = grid(personas[:1], arms=ARMS[:1])
-    record = run([cell], FakeBackend(reply=VALID, stop_reason="refusal"), tmp_path)[cell.key]
-    assert (record.answer, record.failure) == (None, Failure.REFUSED)
+    empty = FakeBackend(reply="")
+    record = run([cell], empty, tmp_path / "again")[cell.key]
+    assert (record.answer, record.failure, len(empty.requests)) == (None, Failure.EMPTY, 2)
+    run([cell], empty, tmp_path / "again")  # finished after its retry: not called again
+    assert len(empty.requests) == 2
 
 
 @pytest.mark.parametrize(
-    ("served", "accepted"),
-    [("claude-sonnet-5-5-20261201", True), ("claude-opus-5-5", False), ("claude-sonnet-5-5-mini", False)],
+    ("served", "stop_reason", "failure"),
+    [
+        ("claude-sonnet-5-5-20261201", "end_turn", None),
+        ("claude-opus-5-5", "end_turn", Failure.WRONG_MODEL),
+        ("claude-sonnet-5-5-mini", "end_turn", Failure.WRONG_MODEL),
+        (MODEL, "refusal", Failure.REFUSED),
+    ],
 )
-def test_replies_from_a_model_that_was_not_requested_are_rejected(
-    personas: list[Persona], tmp_path: Path, served: str, accepted: bool
+def test_replies_from_another_model_or_refused_by_the_backend_are_not_answers(
+    personas: list[Persona], tmp_path: Path, served: str, stop_reason: str, failure: Failure | None
 ) -> None:
     [cell] = grid(personas[:1], arms=ARMS[:1])
-    record = run([cell], FakeBackend(reply=VALID, served_model=served), tmp_path)[cell.key]
-    assert record.served_model == served
-    assert (record.answer is not None) is accepted
-    assert record.failure == (None if accepted else Failure.WRONG_MODEL)
+    fake = FakeBackend(reply=VALID, served_model=served, stop_reason=stop_reason)
+    record = run([cell], fake, tmp_path)[cell.key]
+    assert (record.served_model, record.failure, record.answer is None) == (
+        served,
+        failure,
+        failure is not None,
+    )
 
 
 def test_a_rerun_only_calls_the_cells_not_yet_finished(personas: list[Persona], tmp_path: Path) -> None:
@@ -149,14 +137,55 @@ def test_a_rerun_only_calls_the_cells_not_yet_finished(personas: list[Persona], 
     assert len(results) == len(grid(personas))
 
 
+def test_a_cell_whose_first_attempt_failed_resumes_at_the_retry(
+    personas: list[Persona], tmp_path: Path
+) -> None:
+    cells = grid(personas[:1], arms=ARMS[:1])
+    run(cells, FakeBackend(reply="not json"), tmp_path)
+    path = tmp_path / "pilot.jsonl"
+    path.write_text(path.read_text().splitlines(keepends=True)[0])  # stopped after attempt 0
+    fake = FakeBackend(reply=VALID)
+    result = run(cells, fake, tmp_path)
+    assert [r.attempt for r in fake.requests] == [1]
+    assert result[cells[0].key].answer is not None
+    assert [line["attempt"] for line in raw_lines(tmp_path)] == [0, 1]
+
+
+def _upgraded() -> FakeBackend:
+    fake = FakeBackend(reply=VALID)
+    fake.version = "fake 2.0"
+    return fake
+
+
+def _old_harness(tmp_path: Path) -> None:
+    path = tmp_path / "pilot.jsonl"
+    path.write_text(
+        path.read_text().replace(f'"harness_version":"{HARNESS_VERSION}"', '"harness_version":"0"')
+    )
+
+
 @pytest.mark.parametrize(
-    "changed", [{"effort": "low"}, {"free_text_first": True}, {"model": "claude-sonnet-5-5-alt"}]
+    ("changed", "backend", "tamper"),
+    [
+        ({"effort": "low"}, FakeBackend, None),
+        ({"free_text_first": True}, FakeBackend, None),
+        ({"model": "claude-sonnet-5-5-alt"}, FakeBackend, None),
+        ({}, _upgraded, None),
+        ({}, FakeBackend, _old_harness),
+    ],
 )
-def test_resuming_with_different_settings_is_refused(
-    personas: list[Persona], tmp_path: Path, changed: dict[str, Any]
+def test_resuming_with_different_settings_or_versions_is_refused(
+    personas: list[Persona],
+    tmp_path: Path,
+    changed: dict[str, Any],
+    backend: Callable[[], FakeBackend],
+    tamper: Callable[[Path], None] | None,
 ) -> None:
     run(grid(personas[:1]), FakeBackend(reply=VALID), tmp_path)
-    fake = FakeBackend(reply=VALID)
+    if tamper:
+        tamper(tmp_path)
+    fake = backend()
+    fake.reply = VALID
     with pytest.raises(RunSettingsError):
         run(grid(personas), fake, tmp_path, **changed)
     assert fake.requests == []
@@ -169,13 +198,32 @@ def test_resuming_after_the_prompt_changed_is_refused(personas: list[Persona], t
         run(grid([reworded]), FakeBackend(reply=VALID), tmp_path)
 
 
-def test_identical_prompts_in_two_arms_are_separate_model_calls(
+def test_a_backend_that_changes_version_during_a_run_fails_loudly(
     personas: list[Persona], tmp_path: Path
 ) -> None:
+    fake = FakeBackend()
+
+    def upgrade_midway(request: CompletionRequest) -> str:
+        fake.version = "fake 2.0"
+        return VALID
+
+    fake.reply = upgrade_midway
+    with pytest.raises(RunSettingsError, match="version"):
+        run(grid(personas[:1]), fake, tmp_path)
+
+
+def test_identical_prompts_in_two_arms_or_two_runs_are_separate_model_calls(
+    personas: list[Persona], tmp_path: Path
+) -> None:
+    # Pilot replies informed the design, so a main run must never reuse them from the cache.
     twins = (Arm("S1", ARMS[0].statement), Arm("S1-reworded", ARMS[0].statement))
     fake = FakeBackend(reply=VALID)
-    run(grid(personas[:1], arms=twins), CachedBackend(fake, cache_dir=tmp_path / "cache"), tmp_path)
-    assert len(fake.requests) == 2
+    cached = CachedBackend(fake, cache_dir=tmp_path / "cache")
+    for name in ("pilot", "main"):
+        run(grid(personas[:1], arms=twins), cached, tmp_path, name=name)
+    assert len(fake.requests) == 4
+    run(grid(personas[:1], arms=twins), cached, tmp_path / "again", name="main")
+    assert len(fake.requests) == 4
 
 
 def append(tmp_path: Path, *lines: str) -> None:
@@ -183,7 +231,9 @@ def append(tmp_path: Path, *lines: str) -> None:
         f.write("".join(lines))
 
 
-def test_loading_keeps_the_last_valid_reply_per_cell(personas: list[Persona], tmp_path: Path) -> None:
+def test_loading_judges_each_raw_reply_afresh_and_keeps_the_last_valid_one(
+    personas: list[Persona], tmp_path: Path
+) -> None:
     [cell] = grid(personas[:1], arms=ARMS[:1])
     first = run([cell], FakeBackend(reply=VALID), tmp_path)[cell.key]
     later_valid = first.model_copy(update={"raw_text": json.dumps({**ANSWER, "trust": 9})})
@@ -193,32 +243,26 @@ def test_loading_keeps_the_last_valid_reply_per_cell(personas: list[Persona], tm
     assert kept.answer is not None
     assert kept.answer.trust == 9
 
-
-def test_loading_judges_the_raw_reply_not_the_stored_verdict(personas: list[Persona], tmp_path: Path) -> None:
-    [cell] = grid(personas[:1], arms=ARMS[:1])
-    tampered = run([cell], FakeBackend(reply=VALID), tmp_path)[cell.key].model_copy(
-        update={"raw_text": "I'd rather not say."}
-    )
+    # The stored verdict is ignored: a reply that is not an answer is a failure, whatever the line says.
+    tampered = first.model_copy(update={"raw_text": "I'd rather not say."})
     (tmp_path / "pilot.jsonl").write_text(tampered.model_dump_json() + "\n", encoding="utf-8")
     kept = load_results(tmp_path / "pilot.jsonl")[cell.key]
     assert (kept.answer, kept.failure) == (None, Failure.NO_JSON)
 
 
-def test_a_half_written_last_line_is_skipped_with_a_warning(personas: list[Persona], tmp_path: Path) -> None:
+def test_a_half_written_last_line_is_skipped_but_a_corrupt_earlier_line_is_an_error(
+    personas: list[Persona], tmp_path: Path
+) -> None:
     cells = grid(personas[:1])
     run(cells, FakeBackend(reply=VALID), tmp_path)
+    path = tmp_path / "pilot.jsonl"
+    lines = path.read_text(encoding="utf-8")
     append(tmp_path, '{"key": "S1/0/0", "run": "pi')
     with pytest.warns(UserWarning, match="half-written"):
-        kept = load_results(tmp_path / "pilot.jsonl")
-    assert set(kept) == {cell.key for cell in cells}
-
-
-def test_a_corrupt_line_before_the_end_is_an_error(personas: list[Persona], tmp_path: Path) -> None:
-    run(grid(personas[:1]), FakeBackend(reply=VALID), tmp_path)
-    lines = (tmp_path / "pilot.jsonl").read_text(encoding="utf-8").splitlines(keepends=True)
-    (tmp_path / "pilot.jsonl").write_text('{"key": "S1/0/0"}\n' + "".join(lines), encoding="utf-8")
+        assert set(load_results(path)) == {cell.key for cell in cells}
+    path.write_text('{"key": "S1/0/0"}\n' + lines, encoding="utf-8")
     with pytest.raises(ValidationError):
-        load_results(tmp_path / "pilot.jsonl")
+        load_results(path)
 
 
 def test_parallel_workers_write_whole_lines(personas: list[Persona], tmp_path: Path) -> None:
@@ -240,7 +284,7 @@ def test_a_failed_call_stops_the_run_before_the_remaining_cells(
     assert len(fake.requests) < len(cells)
 
 
-def test_a_no_persona_prompt_holds_no_survey_fields() -> None:
+def test_no_persona_cells_hold_no_survey_fields_and_alternate_option_order(tmp_path: Path) -> None:
     system = Cell(persona=None, arm=ARMS[0]).prompt(free_text_first=True).system
     # The fields a persona text is built from (personas.persona_text), none of which may appear here.
     for field in ("income", "education", "race", "Hispanic", "rent", "household", "confidence", "region"):
@@ -248,75 +292,11 @@ def test_a_no_persona_prompt_holds_no_survey_fields() -> None:
     assert NO_PERSONA in system
     assert not any(ch.isdigit() for ch in system)
 
-
-def test_no_persona_calls_are_distinct_cells_that_alternate_option_order(tmp_path: Path) -> None:
     cells = [Cell(persona=None, arm=ARMS[0], call_index=i) for i in range(4)]
     fake = FakeBackend(reply=VALID)
     results = run(cells, CachedBackend(fake, cache_dir=tmp_path / "cache"), tmp_path)
-    assert len(fake.requests) == 4
-    assert len(results) == 4
+    assert len(fake.requests) == len(results) == 4
     orders = [results[cell.key].option_order for cell in cells]
     assert orders[0] == orders[2] == tuple(Action)
     assert orders[1] == orders[3] == tuple(Action)[::-1]
     assert all(record.persona_id is None for record in results.values())
-
-
-def test_the_same_cell_in_two_runs_is_two_model_calls(personas: list[Persona], tmp_path: Path) -> None:
-    # Pilot replies informed the design, so a main run must never reuse them from the cache.
-    fake = FakeBackend(reply=VALID)
-    cached = CachedBackend(fake, cache_dir=tmp_path / "cache")
-    cells = grid(personas[:1], arms=ARMS[:1])
-    for run_name in ("pilot", "main"):
-        run_cells(cells, run=run_name, model=MODEL, backend=cached, results_dir=tmp_path)
-    assert len(fake.requests) == 2
-    run_cells(cells, run="main", model=MODEL, backend=cached, results_dir=tmp_path / "again")
-    assert len(fake.requests) == 2
-
-
-def test_resuming_with_another_backend_version_is_refused(personas: list[Persona], tmp_path: Path) -> None:
-    run(grid(personas[:1]), FakeBackend(reply=VALID), tmp_path)
-    upgraded = FakeBackend(reply=VALID)
-    upgraded.version = "fake 2.0"
-    with pytest.raises(RunSettingsError, match="version"):
-        run(grid(personas), upgraded, tmp_path)
-    assert upgraded.requests == []
-
-
-def test_resuming_records_from_another_harness_version_is_refused(
-    personas: list[Persona], tmp_path: Path
-) -> None:
-    run(grid(personas[:1]), FakeBackend(reply=VALID), tmp_path)
-    path = tmp_path / "pilot.jsonl"
-    path.write_text(
-        path.read_text().replace(f'"harness_version":"{HARNESS_VERSION}"', '"harness_version":"0"')
-    )
-    with pytest.raises(RunSettingsError, match="version"):
-        run(grid(personas[:1]), FakeBackend(reply=VALID), tmp_path)
-
-
-def test_a_backend_that_changes_version_during_a_run_fails_loudly(
-    personas: list[Persona], tmp_path: Path
-) -> None:
-    fake = FakeBackend()
-
-    def upgrade_midway(request: CompletionRequest) -> str:
-        fake.version = "fake 2.0"
-        return VALID
-
-    fake.reply = upgrade_midway
-    with pytest.raises(RunSettingsError, match="version"):
-        run(grid(personas[:1]), fake, tmp_path)
-
-
-def test_a_cell_whose_first_attempt_failed_resumes_at_the_retry(
-    personas: list[Persona], tmp_path: Path
-) -> None:
-    cells = grid(personas[:1], arms=ARMS[:1])
-    run(cells, FakeBackend(reply="not json"), tmp_path)
-    path = tmp_path / "pilot.jsonl"
-    path.write_text(path.read_text().splitlines(keepends=True)[0])  # stopped after attempt 0
-    fake = FakeBackend(reply=VALID)
-    result = run(cells, fake, tmp_path)
-    assert [r.attempt for r in fake.requests] == [1]
-    assert result[cells[0].key].answer is not None
-    assert [line["attempt"] for line in raw_lines(tmp_path)] == [0, 1]

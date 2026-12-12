@@ -23,3 +23,8 @@ data/usage.jsonl
 
 # RECS 2024 public microdata: fetched by `make data`, checked by SHA256, never committed
 data/raw/
+
+# Agent tooling used to build this repo: kept locally, not part of the deliverable (in history at tag v1)
+.claude/
+CLAUDE.md
+CONTEXT.md
