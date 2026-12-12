@@ -9,7 +9,7 @@ Every result here comes from language models answering as survey personas, not f
 **Lead with statement 4, the recall and halting shipments today**, as long as the company can actually stop sales today and has a remedy ready.
 
 - It came top on every model I ran: Claude Sonnet 5.5 and Haiku 5.5, GPT-6 Luna and GPT-6.1 Terra, and Gemini 3.8 Flash and 3.5 Flash-Lite.
-- The recall is what does the work. In v2, with the recall already in the news story for both, accountability and recall tied (80.0 and 79.8), so the CEO can borrow statement 1's tone of taking responsibility, with legal sign-off, as long as the recall leads.
+- The recall itself is what drives people. With the recall already in the news story for both statements 1 and 4, they tied on all six models (Claude Sonnet in v2, the other five in v3).
 - A holding statement and a flat denial were run as checks on the setup. The denial came last in every version, as it should, and on every model except GPT-6 Luna.
 
 The four statements are Accountability (S1), Transparency (S2), Independent review (S3) and Recall (S4). Holding (C0) and Denial (N) are the two checks.
