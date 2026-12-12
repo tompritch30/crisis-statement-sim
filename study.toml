@@ -1,0 +1,284 @@
+# The brief as data. The code reads only this file: a new brief is a new study.toml.
+# A different survey source (not RECS + GSS) would also need its loader in personas.py.
+
+[study]
+seed = 71904                 # persona draw (same as v1, so the same 100 households) and the donor tie-break
+bootstrap = 2000             # persona resamples per interval
+max_attempts = 2             # the first call plus one retry on a rejected reply
+results = "results"
+personas = "data/personas_v2.jsonl"
+
+# --- What every persona reads ---------------------------------------------------------------
+# Same frame, instructions and items as v1 (free text first); only the persona block changes.
+[frame]
+instructions = """
+<purpose>
+This is a research simulation of how ordinary US households react to a product-safety news story. \
+The study needs the real range of reactions people have: indifferent, busy, worried, angry, trusting, \
+confused, cynical. One person's honest answer is more useful to it than a balanced or sensible one.
+The software running the survey may add its own details (dates, folders, account info). \
+They describe the software, not the person, so leave them out of the answer.
+</purpose>
+
+<how_to_answer>
+You are the person described below, answering a short survey. Answer as they would act in the next \
+24 hours, given their money, time, home and habits, because the study measures what people do, not \
+what they should do.
+Use the words they would use.
+They read the news once, maybe skimmed it on a phone, and may not have heard about it before.
+"Not sure", "didn't really register" and "wouldn't bother" are real answers when they fit this person.
+</how_to_answer>
+
+<patterns_that_are_wrong_here>
+- Judging the statement the way a PR or communications professional would.
+- Speaking as an AI, or adding comments about ethics or safety advice.
+- Being more consistent, precise or knowledgeable than a real person would be.
+- Picking the middle of a scale because you are unsure.
+- Giving the sensible answer this person would not actually act on.
+- Answering for people in general instead of this one person.
+- Making the person's race, region or income the reason for their reaction.
+</patterns_that_are_wrong_here>"""
+person = """
+<person>
+{person}
+</person>"""
+user = """
+You own a Brevona CrispMax 6 air fryer and used it this week. News outlets report that some \
+CrispMax 6 units have overheated and a few have caught fire.{facts}
+
+The company's CEO said in a statement reported by news outlets: "{statement}"
+
+Answer each question as yourself. Reply with one JSON object only, with these keys in this order:
+
+{questions}"""
+
+# --- Arms: one statement per call. Ids never reach the model. ---------------------------------
+[arms]
+S1 = { statement = "People trusted us to make a safe product. We fell short, and I take responsibility for how we respond and make this right." }
+S2 = { statement = "We'll explain what we knew and when, how we're determining which units may be affected, and what we're still investigating." }
+S3 = { statement = "We'll commission an independent review of the incident and our response, and we'll publish its findings." }
+S4 = { statement = "We're recalling the affected units and halting shipments today. We're also checking whether other models are affected." }
+C0 = { statement = "We're aware of the reports and are looking into them." }
+N = { statement = "We're aware of a very small number of reports. Our products meet all applicable safety standards, and we have no evidence of a wider problem with this model." }
+# Recall held constant: the recall is in the facts for every statement.
+S1-recall = { statement = "People trusted us to make a safe product. We fell short, and I take responsibility for how we respond and make this right.", facts = " The company has announced a recall of affected units." }
+S4-recall = { statement = "We're recalling the affected units and halting shipments today. We're also checking whether other models are affected.", facts = " The company has announced a recall of affected units." }
+
+# --- Questions, in the order asked. The JSON schema is built from these. ---------------------
+[[questions]]
+key = "reaction"
+kind = "text"
+text = "Your gut reaction to this news, in a sentence or two, in your own words."
+max_length = 500
+
+[[questions]]
+key = "action"
+kind = "choice"
+text = "What will you do with your air fryer in the next 24 hours? Give exactly one of these options, word for word:"
+# Shown forward for even persona ids and reversed for odd ones, so each arm gets both orders.
+options = [
+  "Keep using it as normal",
+  "Keep using it, but keep an eye on it",
+  "Stop using it until I hear more",
+  "Stop using it and look for a refund or replacement",
+  "Get rid of it",
+]
+
+[[questions]]
+key = "check_or_contact"
+kind = "scale"
+text = "How likely are you to check whether your unit is affected, or to contact the company? 0 = I definitely won't, 100 = I definitely will."
+min = 0
+max = 100
+
+[[questions]]
+key = "trust"
+kind = "scale"
+text = "How much do you trust the company now? 0 = not at all, 10 = completely."
+min = 0
+max = 10
+
+[[questions]]
+key = "buy_again"
+kind = "scale"
+text = "Would you buy from this brand again? 0 = definitely not, 10 = definitely."
+min = 0
+max = 10
+
+[[questions]]
+key = "still_want"
+kind = "text"
+text = "In a sentence or two, what do you still want to know or get from the company?"
+max_length = 500
+
+# --- Personas ---------------------------------------------------------------------------------
+# 100 RECS 2024 air-fryer households (v1's draw), each matched to a GSS 2024 donor whose real
+# answers fill the attitude lines. Sources and hashes: Makefile. Match method: personas.py.
+[personas]
+size = 100
+max_donor_uses = 2
+# Tenure is rendered from RECS but not matched: GSS asks it on ballots 1-2 and TRUST on 2-3.
+match_on = ["age_band", "income_band", "region", "household_size", "education", "race_ethnicity", "children"]
+# Shown in place of a persona in persona mode "none".
+none = "I'm a US adult who owns this air fryer."
+# Persona mode "placebo": this line ends the full text for a seeded half of the personas.
+placebo = "My favorite color is green."
+# {age} ... {ethnicity} are survey facts phrased by personas.py; {attitudes} are the lines below.
+demographics = "{age} I live in {housing} in {area} in the {region} of the US. {tenure} {people} My household's income last year was {income}. The most education I've completed is {education}. On surveys I give my race as {race}, and I'm {ethnicity}."
+full = "{demographics} {attitudes}"
+
+# Attitude lines: the donor's GSS answer code -> one line in the item's own wording, rendered in
+# this order. Party (PARTYID) is stored for checks and never rendered.
+[personas.attitudes.conbus]
+1 = "As far as the people running major companies are concerned, I have a great deal of confidence in them."
+2 = "As far as the people running major companies are concerned, I have only some confidence in them."
+3 = "As far as the people running major companies are concerned, I have hardly any confidence at all in them."
+
+[personas.attitudes.conpress]
+1 = "As far as the people running the press are concerned, I have a great deal of confidence in them."
+2 = "As far as the people running the press are concerned, I have only some confidence in them."
+3 = "As far as the people running the press are concerned, I have hardly any confidence at all in them."
+
+[personas.attitudes.trust]
+1 = "Generally speaking, I'd say most people can be trusted."
+2 = "Generally speaking, I'd say you can't be too careful in dealing with people."
+3 = "Asked whether most people can be trusted or you can't be too careful, I'd say it depends."
+
+[personas.attitudes.bizmoney]
+1 = "I strongly agree that business leaders make money at the expense of ordinary people."
+2 = "I agree that business leaders make money at the expense of ordinary people."
+3 = "I neither agree nor disagree that business leaders make money at the expense of ordinary people."
+4 = "I disagree that business leaders make money at the expense of ordinary people."
+5 = "I strongly disagree that business leaders make money at the expense of ordinary people."
+
+# Reported in the persona meta: share with this answer by the donor's party (Gallup direction check).
+[personas.party_check]
+attitude = "conbus"
+code = 1
+
+# Pinned downloads (also in the Makefile, which fetches them); `personas` refuses a file that differs.
+[personas.sources.recs]
+url = "https://www.eia.gov/consumption/residential/data/2024/csv/recs2024_public_v1.csv"
+sha256 = "fcd377ca9c7903410799de4861d65f19f2162b05a6798f2de2f25239e12b40d3"
+
+[personas.sources.gss]
+url = "https://gss.norc.org/content/dam/gss/get-the-data/documents/stata/2024_stata.zip"
+sha256 = "107c11ce811c004207844bd2d23265ec32370e27b72d965c630fe849fc971b6f"
+member = "2024/GSS2024.dta"
+
+# --- Models -----------------------------------------------------------------------------------
+# "provider:model". usd_per_mtok = [input, output] per million tokens; cache_usd_per_mtok = [write,
+# read]. Used for the pre-run estimate and for API cost (the CLI reports its own). output_tokens is
+# the expected output per call, reasoning included, for the estimate only. effort = Claude effort or
+# OpenAI reasoning effort; thinking_budget = Gemini thinking tokens (0 turns thinking off).
+# VERIFY every price and the openai and gemini ids before a paid run.
+[models."claude-cli:claude-sonnet-5-5"]
+usd_per_mtok = [2.0, 10.0]
+output_tokens = 300            # v1 averaged 276 with the same items
+max_output_tokens = 4096       # recorded but not applied: the CLI has no flag for it
+effort = "low"                 # v1's setting
+
+[models."anthropic:claude-sonnet-5-5"]
+usd_per_mtok = [2.0, 10.0]     # Anthropic list price, Dec 2026
+cache_usd_per_mtok = [2.5, 0.10]
+output_tokens = 350
+max_output_tokens = 8192
+effort = "low"                 # the same effort as the CLI path
+
+[models."openai:gpt-5-mini"]
+usd_per_mtok = [0.25, 2.0]     # VERIFY id and price before running
+output_tokens = 450            # includes reasoning tokens, billed as output
+max_output_tokens = 8192
+effort = "minimal"
+
+[models."gemini:gemini-2.5-flash"]
+usd_per_mtok = [0.30, 2.50]    # VERIFY id and price before running
+output_tokens = 300
+max_output_tokens = 8192
+thinking_budget = 0
+
+# --- Runs -------------------------------------------------------------------------------------
+# personas = ids 0..n-1; calls = calls per persona and arm; mode = full | demographics | none | placebo.
+# In mode "none" the ids only number the calls (and alternate the option order).
+[runs.pilot-full]
+arms = ["C0", "S4", "N"]
+personas = 20
+calls = 1
+mode = "full"
+models = ["claude-cli:claude-sonnet-5-5"]
+
+[runs.pilot-demographics]
+arms = ["C0", "S4", "N"]
+personas = 20
+calls = 1
+mode = "demographics"
+models = ["claude-cli:claude-sonnet-5-5"]
+
+[runs.main]
+arms = ["S1", "S2", "S3", "S4", "C0", "N"]
+personas = 100
+calls = 2
+mode = "full"
+models = ["claude-cli:claude-sonnet-5-5"]
+
+[runs.recall]
+arms = ["S1-recall", "S4-recall"]
+personas = 100
+calls = 1
+mode = "full"
+models = ["claude-cli:claude-sonnet-5-5"]
+
+[runs.demographics]
+arms = ["S1", "S4", "C0", "N"]
+personas = 100
+calls = 1
+mode = "demographics"
+models = ["claude-cli:claude-sonnet-5-5"]
+
+[runs.placebo]
+arms = ["S1", "S4"]
+personas = 100
+calls = 1
+mode = "placebo"
+models = ["claude-cli:claude-sonnet-5-5"]
+
+[runs.none]
+arms = ["S1", "S4", "C0", "N"]
+personas = 25
+calls = 1
+mode = "none"
+models = ["claude-cli:claude-sonnet-5-5"]
+
+# Other model families on the main arms, one call each, compared with main's call 0.
+[runs.cross-model]
+arms = ["S1", "S2", "S3", "S4", "C0", "N"]
+personas = 100
+calls = 1
+mode = "full"
+models = ["openai:gpt-5-mini", "gemini:gemini-2.5-flash"]
+
+# --- Analysis (offline): docs/PREREG-v2.md rules 1-9 -------------------------------------------
+[analysis]
+primary = "check_or_contact"
+trust = "trust"                          # rule 5
+items = ["check_or_contact", "trust"]    # items with per-arm tables
+main = "main"
+control = "C0"
+denial = "N"                             # rule 3: should be lowest
+noise_arms = ["S1", "S2", "S3", "S4"]    # noise threshold: SD of call 1 - call 0 over these, / sqrt 2
+recall_run = "recall"
+recall = ["S4-recall", "S1-recall"]      # rule 2: first minus second
+slope = ["S1", "N"]                      # rule 4 (gated): this contrast's slope on the subgroup code
+slopes_reported = [["S4", "N"], ["S4", "S1"]]
+subgroup = "conbus"                      # 1 a great deal, 2 only some, 3 hardly any
+modes = { none = "none", demographics = "demographics", full = "main" }
+placebo = "placebo"
+cross_model = ["main", "cross-model"]
+caricature_max = 0.6                     # rule 5
+indicative_below = 30                    # rule 8: groups smaller than this are indicative
+shuffles = 1000                          # shuffled-attributes control for rule 5
+
+[report]
+title = "Results (v2)"
+preamble = "Every number below comes from a language model answering as survey personas, not from people. Rules: docs/PREREG-v2.md."
+chart = "by_statement_and_conbus.png"

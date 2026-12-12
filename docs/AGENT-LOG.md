@@ -159,3 +159,38 @@ Newest at the bottom. One dated entry per working session: who, what, decisions,
 
 ### 2026-12-12 main session: size cleanup after a cold review
 - Subagent, Opus 5.5 (high effort), no model calls, no commit; no number in `results/` and no analysis rule changed (`make results`, then `git diff --exit-code results/` clean, charts included). Removed: `AnthropicApiBackend` and the `anthropic` dependency (never run live); the agent tooling from the tree (`.claude/` guard hook, `CLAUDE.md`, `CONTEXT.md`, `scripts/check_commit_msg.py` and its commit-msg hook, their tests; kept locally, all at tag `v1`); one-off scripts whose output is committed (`scripts/pilot_summary.py` with `summary.py`; `scripts/probe_context.py`, its finding is DECISIONS row 8). `make_results.py` no longer reports unfinished runs (every run is complete; a missing run is now an error) and shares its formatting helpers. Tests that repeated one setup were merged; a new test rebuilds `RESULTS.md` and `results.json` byte for byte. Python in the tree: 6,828 to 5,451 lines (`wc -l`).
+
+## 2026-12-12: v2 build (personas from GSS donors, study.toml, lean code)
+
+**Who**: Claude Code subagent, Opus 5.5 (high effort), briefed by the main session. No model calls, no commits; the main session commits and writes PREREG v2.
+
+**Built**
+- v1 frozen: `results/` and v1's personas moved to `results/v1/` with `git mv`; v1-only code and tests removed (they stay at tag `v1`).
+- `study.toml` (the brief as data) and `config.py` (frozen pydantic models, cross-reference checks).
+- `personas.py`: v1's RECS loader and weighted draw (same 100 households, checked by a test against `results/v1/personas.jsonl`), GSS 2024 reader (`pandas.read_stata` on the zip member), harmonised match codes, Gower nearest-neighbour hot deck (max two uses, seeded tie-break), rendering in four persona modes, match statistics. `data/personas_v2.jsonl` and `data/personas_v2_meta.json` built with `make personas`.
+- `prompt.py` (frame, schema from the question list, option order, strict reply check), `providers.py` (one `ask` interface; Claude CLI, Anthropic, OpenAI, Gemini adapters; key handling and scrubbing), `run.py` (cells, cache, append-only raw records, resume guard, retry, `--max-usd`, estimator), `analysis.py`, `report.py`, `leaks.py`, `__main__.py`.
+- `pyproject.toml`: pandas added; SDKs in the optional `providers` extra; pandas-stubs in dev; `uv.lock` regenerated. Makefile: GSS URL and SHA256, `personas`, `estimate`, `results`. Lefthook and CI: secret scan added; CI syncs all extras.
+- Tests (66): real RECS and GSS rows as fixtures (`tests/fixtures/gss2024_rows.csv` is 40 unmodified GSS 2024 rows: 30 complete donors, 6 with an item missing, 4 without a cross-section weight); fakes only at the model boundary (a fake provider, fake SDK clients, a fake `subprocess.run`).
+
+**Prior art**: nearest-neighbour hot deck as in R `StatMatch::NND.hotdeck` (method adopted, written in numpy: the R package is not reachable from Python and a Python port would be an unreviewed dependency for 20 lines). gitleaks/detect-secrets rejected for four tested regexes (no new dependency). LiteLLM/LangChain rejected: official SDKs only.
+
+**Evidence**: `make personas` reproduces `data/personas_v2.jsonl` byte for byte (checked with `cmp` after a rebuild). Donor pool 190 of 3,309; mean Gower distance 0.082; 15% exact; persona text 117-151 words. Gates green: ruff, ruff format, mypy strict (19 files), pytest 66 passed. Python in the tree: 5,451 -> 2,450 lines (`git ls-files -z -- '*.py' | xargs -0 wc -l`). `make estimate`: 3,420 calls, about $12.10.
+
+**Open (for the main session)**
+- PREREG v2: thresholds for spread, ablation order, variance share against the shuffled control, interactions, placebo and cross-model agreement are not set here.
+- Verify the OpenAI and Gemini model ids and every price in `study.toml` before a paid run.
+- The donor pool is small because the GSS asks TRUST, tenure and BIZMONEY on different ballot parts. Without BIZMONEY it would be 370.
+
+## 2026-12-12: v2 review fixes (fresh review of the v2 build, applied in full)
+
+**Who**: Claude Code subagent, Opus 5.5 (high effort). No model calls, no commits.
+
+**Changed**
+- Personas: tenure dropped from the match fields (GSS 2024 asks DWELOWN on ballots 1-2 and TRUST on 2-3, checked on the cross-section: tenure 1,102 / 1,050 / 0, TRUST 0 / 458 / 488 by ballot); education from DEGREE (high school with 13+ years of school, and associate's, as "some college"); BIZMONEY lines as "I strongly agree that business leaders make money at the expense of ordinary people." and so on; placebo "My favorite color is green."; meta adds distinct donors, personas sharing a donor, distinct attitude profiles and distance quantiles. Rebuilt; a second `make personas` gives an identical file (`cmp`). The GSS fixture was regenerated with `degree` (same 40 respondent ids).
+- Prompt: v1's prompt byte for byte except the person block, including the "still want" question and the CLI's boundary line; a test imports v1's prompt code from the `v1` tag and compares four cells.
+- Providers: CLI subprocess without the four API key variables; per-model effort, reasoning effort, thinking budget and max output tokens from `study.toml`; Anthropic cache-read pricing; named failures `blocked` and `context_exceeded`; `Reply.parsed` and the dead `judge(parsed)` path removed.
+- Runs: harness and a model-settings hash in every cache key and record, settings stored; one budget per session across models, with a clean stop and exit code 3; retries, party check, report title and chart name moved to `study.toml`; config validation for persona counts and rule arms.
+- Report: docs/PREREG-v2.md (the main session's draft with its two approved edits to rules 1 and 5) implemented rule by rule, one line per rule at the top; a seed per section; small CONBUS groups marked exploratory; a note on tau with 6 arms.
+- Secret scan: GitHub, AWS and Bearer patterns. `personas` checks the pinned SHA256s before parsing.
+
+**Evidence**: gates green (ruff, ruff format, mypy strict, pytest 80 passed, lefthook). Python in the tree: 2,498 lines. `make estimate`: 3,420 calls, about $12.54. Donor pool 571; 84 distinct donors; 41 attitude profiles.

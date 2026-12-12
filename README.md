@@ -4,72 +4,73 @@ A US appliance maker's new air fryer has overheated and caught fire in some home
 
 Every result here comes from a language model role-playing survey personas, not from real people.
 
-## Recommendation
+**A new brief is a new `study.toml`.** The statements, the news story, the questions and their scales, the persona text, the models and the runs all live in that one file; the code only loads it, builds personas, renders prompts, calls models, checks replies and analyses them.
 
-- Lead with statement 4, which recalls the affected units and halts shipments today. It came first on the main measure by more than the run-to-run noise, and stayed first when reworded.
-- The recall does most of the work. When the news story already mentions a recall for all four statements, 1 and 4 are within the noise of each other, so announcing the recall matters far more than how it is worded.
-- In the same message, tell owners how to check whether their unit is affected and what they get back (a refund or a replacement). Almost every simulated owner asked for both. Adding them to statement 4 nudged trust up only 0.36 out of 10, below the bar I set in advance, so I recommend it for the owners' sake, not because it scored.
-- Reach owners directly. About 6% of owners respond to a recall announced by press release, against about 50% with direct notice (CPSC; sources in [docs/research/PRIOR-ART.md](docs/research/PRIOR-ART.md)).
-- The cheapest real check before acting on this is a short panel of real owners reading statements 4 and 1.
+## v1 result (frozen)
 
-## Result in brief
+v1 recommended statement 4 (recall the affected units, halt shipments today). It came first on "check your unit or contact the company" (79.2 of 100, +12.6 over the holding statement), by more than the run-to-run noise, and held when reworded. Once a recall was in the news story for every statement, statements 1 and 4 were within the noise of each other: the recall does the work, not its wording. Full numbers: [results/v1/RESULTS.md](results/v1/RESULTS.md).
 
-| Statement | Check unit or contact company (0-100) | vs holding statement |
-|---|---|---|
-| 4. Immediate action (recall, halt shipments) | 79.2 | +12.6 |
-| 1. Accountability | 74.9 | +8.2 |
-| 2. Transparency | 71.5 | +4.8 |
-| 3. Independent scrutiny | 68.5 | +1.9 |
-| Holding statement (baseline) | 66.6 | |
-| Denial (should be last) | 60.7 | |
+## Why v2
 
-- Statement 4 leads by 4.3 points, more than the run-to-run noise (2.65), and stays ahead when the top two are reworded.
-- With the recall already in the news story for all four, statements 1 and 4 are within the noise of each other. Most of statement 4's lead comes from the recall itself, not its wording.
-- Almost every simulated owner, whatever they read, asks whether their unit is affected and about a refund or replacement. Adding both to statement 4 nudged trust up 0.36 out of 10, below the bar set in advance.
+A cold review of v1 found two weak points: the code was larger than the job (about 4,400 lines), and the personas were caricatures. Each v1 persona carried demographics from an energy survey plus one assigned line on trust in big business. A pilot showed that line alone explained 90-97% of the variance in trust answers (in human surveys, persona attributes explain about 20%), and every low-trust persona answered 2 or 3 out of 10.
 
-Full numbers, every check and its verdict: [results/RESULTS.md](results/RESULTS.md).
+v2 keeps the same 100 households, frame and questions, and replaces the assigned trust line with real attitudes: each household is matched to a respondent in the 2024 General Social Survey (GSS), and that person's own answers on confidence in major companies, confidence in the press, trust in people and business leaders' motives become the persona's attitude lines. The attitudes keep their real correlations with each other and with demographics. Party is stored for checks but never shown to the model.
 
-## How it works
+v2 is built but not yet run. Its rules are fixed in [docs/PREREG-v2.md](docs/PREREG-v2.md), and its RESULTS.md opens with one pass or fail line per rule.
 
-1. **Personas** (`personas.py`). 100 households drawn by survey weight from the US Energy Information Administration's 2024 Residential Energy Consumption Survey (public domain), filtered to households that use an air fryer. Each becomes a short first-person profile written by code, not a model. Trust in big business is assigned half high, half low.
-2. **Stimulus** (`stimulus.py`). The same fictional news story for every arm, then one statement per call. Arms: the four statements verbatim, a holding statement as the baseline, a denial as a sanity check.
-3. **Runs** (`scripts/run_study.py`, `runner.py`, `llm.py`). Claude Sonnet 5.5 through the Claude Code CLI with our own system prompt, no tools and a JSON schema. Every reply is cached locally and committed in `results/raw/`.
-4. **Analysis** (`analysis.py`, `stats.py`, `scripts/make_results.py`). The rules in [docs/PREREG.md](docs/PREREG.md), written and committed before the main run: paired effects against the holding statement, bootstrap over personas, a noise rule from a retest, a recall-held-constant rerun, a rewording check and a persona-free comparison.
-5. **Free text** (`needs.py`, `scripts/check_needs.py`). A keyword codebook for what owners still want, checked against an independent model coder in and out of sample.
+## How v2 works
+
+1. **Personas** (`personas.py`, `make personas`). v1's 100 RECS 2024 air-fryer households (same seed, same draw), each matched to a GSS 2024 donor by nearest neighbour on age band, income band, region, household size, education, race/ethnicity and children at home (Gower distance, equal weights, each donor used at most twice). Tenure is shown but not matched on: the GSS asks it of a different part of its sample than TRUST. The persona text is a fixed first-person template: the RECS facts, then one line per attitude in the GSS item's own wording. Match statistics and attitude shares against the weighted GSS: `data/personas_v2_meta.json`.
+2. **Prompts** (`prompt.py`). Byte for byte v1's prompt except the person block (a test rebuilds v1's prompts from the `v1` tag and compares). The same frame for every arm, one statement per call, structured answers checked strictly against the question list; option order alternates by persona.
+3. **Providers** (`providers.py`). One interface, `ask(system, user, schema) -> Reply`, with adapters for the Claude Code CLI (as in v1), and the Anthropic, OpenAI and Gemini APIs through their official SDKs, each with its native structured output and default sampling. Each model's effort or thinking setting and token limits are in `study.toml`. API keys come only from `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` and `GEMINI_API_KEY`; a model whose key is missing is skipped, and the CLI never sees them.
+4. **Runs** (`run.py`). Every reply is cached and appended to `results/raw/<run>.jsonl`; an interrupted run resumes, and refuses to resume if the prompt, the model settings or the provider version changed.
+5. **Analysis and report** (`analysis.py`, `report.py`, `make results`). The nine PREREG-v2 rules: the recommendation (lead over the noise and a paired interval excluding 0), recall held constant, the denial lowest, whether the denial's effect changes with confidence in major companies, how much persona fields explain trust (against a shuffled control), spread by persona mode, the placebo line, the top arm by confidence group, and agreement across model families.
+
+## Runs and cost
+
+| Run | Arms | Personas x calls | Persona text |
+|---|---|---|---|
+| pilot-full, pilot-demographics | C0, S4, N | 20 x 1 | full; demographics only |
+| main | S1-S4, C0, N | 100 x 2 | full |
+| recall | S1, S4 with the recall in the facts | 100 x 1 | full |
+| demographics | S1, S4, C0, N | 100 x 1 | demographics only |
+| placebo | S1, S4 | 100 x 1 | full, plus one irrelevant line for a seeded half |
+| none | S1, S4, C0, N | 25 calls | no persona |
+| cross-model | S1-S4, C0, N | 100 x 1, on OpenAI and Gemini | full |
+
+`make estimate` prints, from the code's own estimator: 3,420 calls, about $12.54 (2,220 on Claude Sonnet 5.5 through the CLI, about $11.20; 1,200 on the two other model families, about $1.34). Prices and the OpenAI and Gemini model ids in `study.toml` must be checked before a paid run. `--max-usd` stops a session once its spend, across all its models, reaches the cap.
 
 ## Layout
 
-- `src/statement_sim/`: `personas.py`, `stimulus.py` (arms, prompt, reply schema), `responses.py` (reply parsing), `llm.py` (Claude CLI backend and disk cache), `runner.py` (cells, retry, resume), `stats.py` (bootstrap, kappa), `analysis.py` (the PREREG rules), `needs.py` (free-text codebook).
-- `scripts/`: `make_personas.py`, `run_study.py` and `check_needs.py` (the only model calls), `make_results.py` (offline).
-- `tests/`: one file per module, real RECS rows as fixtures, a fake `claude` executable at the model boundary; `test_make_results.py` rebuilds the committed results byte for byte.
-- `results/raw/`: every model reply; `results/`: `RESULTS.md`, `results.json`, the charts and the pilot summary.
-- `docs/`: plan, pre-registration, decisions, agent log, engineering rules, research notes.
+- `study.toml`: the brief as data.
+- `src/statement_sim/`: `config.py` (loads `study.toml`), `personas.py`, `prompt.py`, `providers.py`, `run.py`, `analysis.py`, `report.py`, `leaks.py` (secret and private-path scan), `__main__.py` (`python -m statement_sim personas | estimate | run | report`).
+- `tests/`: real RECS and GSS rows as fixtures; fakes only at the model boundary.
+- `data/personas_v2.jsonl` and its meta file; `results/raw/` for v2 replies once run.
+- `results/v1/`: v1's results, raw replies and personas, frozen as files.
+- `docs/`: v1 plan and pre-registration, decisions (v1 and v2), agent log, engineering rules, research notes.
 
 ## Reproduce
 
+v1, byte for byte: `git checkout v1 && uv sync && make results`.
+
+v2:
+
 ```sh
-uv sync
-make results          # rebuilds every table and chart from results/raw, offline, no account needed
+uv sync                     # add --extra providers for the API adapters
 make test
+make personas               # downloads RECS and GSS, checks both SHA256s, rebuilds data/personas_v2.jsonl
+make estimate
+uv run python -m statement_sim run main --max-usd 8   # needs a logged-in Claude Code CLI (or API keys)
+make results                # offline, from results/raw
 ```
-
-To re-run from scratch: `make personas` (downloads the survey file and checks its SHA256), then `uv run python scripts/run_study.py <run>` and `uv run python -m scripts.check_needs <needs-check|needs-check-holdout>`. That needs a logged-in Claude Code CLI.
-
-Tag `v1` holds the full build, including the agent tooling (guard hook, commit-message check, agent instructions and glossary) and the one-off scripts (pilot summary, CLI context probe) that are no longer in the tree.
-
-## How the study changed along the way
-
-[docs/DECISIONS.md](docs/DECISIONS.md) logs every choice with what was rejected and why, including the pivots: the original "would you stop using it" measure was saturated in the pilot, so the 0-100 measure took over by a rule written beforehand; a reviewer showed only statement 4 announces a recall, which led to the recall-held-constant rerun; and the plan was cut from about 3,900 calls to 1,900 after review. [docs/PLAN.md](docs/PLAN.md) is the plan as agreed before building.
-
-The pre-registration was not edited after the main run. Commit `8cbf3be` (`chore: normalise line endings`) touched `docs/PREREG.md`, but it changed only its line endings and file mode, which `git diff --ignore-cr-at-eol 8cbf3be~1 8cbf3be` shows (no changed lines).
 
 ## Limits
 
-- One model family. The persona fields come from an energy survey, so they say little about how someone reacts to a safety statement; removing the personas gave the same ranking.
-- Answers cluster on round numbers, so a few points means a few personas moving one notch. Trust the direction more than the size of a gap.
 - Stated intentions, not behaviour. Real recall response is far lower than any simulated number here.
-- The CLI adds its own context to each call (an account reminder, plus the date, working folder and model name). It's identical across arms and the persona is told to ignore it, but it differs from a clean API call.
+- The GSS donor answers are real, but they belong to a similar person, not the household itself. The donor pool is the 571 GSS 2024 respondents who answered all four attitude items and every match field; 84 donors cover the 100 households.
+- The Claude CLI adds its own context to each call (an account reminder, the date, working folder and model name), identical across arms; the API adapters send only our prompt.
+- Answers cluster on round numbers, so a few points can mean a few personas moving one notch.
 
 ## How it was built
 
-Built with Claude Code agents, one per step, each step reviewed by a separate agent that didn't write it, with an outside "step back" review at each gate and two rounds of critique on the plan before any code. Lint, strict types and tests run on every commit and in CI. The tests are there so every number stays reproducible from the committed replies and checkable against rules written in advance. [docs/AGENT-LOG.md](docs/AGENT-LOG.md) records what each agent did; [docs/ENGINEERING.md](docs/ENGINEERING.md) holds the rules they worked to.
+Built with Claude Code agents, each step reviewed by one that didn't write it. Lint, strict types, a secret scan and tests run on every commit and in CI. [docs/DECISIONS.md](docs/DECISIONS.md) logs every choice with what was rejected and why; [docs/AGENT-LOG.md](docs/AGENT-LOG.md) records what each agent did.

@@ -3,12 +3,14 @@
 pre-commit:
   piped: true
   jobs:
+    - name: secret scan
+      run: uv run python -m statement_sim.leaks {staged_files}
     - name: ruff check
       run: uv run ruff check .
     - name: ruff format
       run: uv run ruff format --check .
     - name: mypy
-      run: uv run mypy src tests scripts
+      run: uv run mypy src tests
     - name: pytest
       run: uv run pytest -q
 

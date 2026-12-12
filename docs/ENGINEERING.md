@@ -18,7 +18,7 @@ The rules I hold this repo to. Lint, mypy and pre-commit enforce what they can; 
 ## Tests
 
 - Test behaviour through public interfaces. A test that breaks on a refactor with no behaviour change is a bad test.
-- No mocking our own code (`unittest.mock` is banned by ruff). The only replaced boundary is the LLM backend: `tests/fakes.py:FakeBackend`, or a fake `claude` executable (`tests/fake_claude.py`) that stands in for the real CLI.
+- No mocking our own code (`unittest.mock` is banned by ruff). The only replaced boundary is the model: `tests/fakes.py` holds a fake provider and fake SDK clients, and the CLI adapter takes a fake `subprocess.run`.
 - No tests that assert exact prompt wording, log formats or other strings that will be tuned.
 - Expected values are hand-computed or come from an independent source, never recomputed the way the code does.
 - Each test must be able to fail for a real bug. If you cannot name the bug it catches, delete it.
