@@ -210,14 +210,35 @@ def build(cfg: Config, records: dict[str, list[Record]], personas: list[Persona]
 
     section(f"Top arm by {a.subgroup}: rule 8", [a.main], subgroup_body)
 
-    def cross_body(_: np.random.Generator) -> list[str]:
-        numbers["rule9"] = result = an.cross_model(pd.concat([runs[r] for r in a.cross_model]), a.primary, model)
+    def cross_body(r: np.random.Generator) -> list[str]:
+        both = pd.concat([runs[x] for x in a.cross_model])
+        numbers["rule9"] = result = an.cross_model(both, a.primary, model)
         if not result:
             return ["No other model answered.", ""]
-        holds = all(v["top_matches"] for v in result.values())
-        rules[9] = f"{'HOLDS ACROSS MODELS' if holds else 'DOES NOT HOLD'}. " + "; ".join(
-            f"{m}: tau {v['kendall_tau']:+.2f}, top {v['top_arm']}" for m, v in result.items()
-        )
+        twins = sorted(m for m in result if m.split(":")[1] == model.split(":")[1])  # the main model, another route
+        others = {m: v for m, v in result.items() if m not in twins}
+        lines: list[str] = []
+        notes: list[str] = []
+        call0 = both[both["call"] == 0]
+        if others:
+            holds = all(v["top_matches"] for v in others.values())
+            lines.append(
+                f"{'HOLDS ACROSS MODELS' if holds else 'DOES NOT HOLD'}. "
+                + "; ".join(f"{m}: tau {v['kendall_tau']:+.2f}, top {v['top_arm']}" for m, v in others.items())
+            )
+        for m in twins:
+            api, cli = (an.per_persona(call0[call0["model"] == x], a.primary) for x in (m, model))
+            numbers[f"rule9_same_model.{m}"] = diff = an.interval((api - cli).mean(axis=1).to_numpy(float), r, n_boot)
+            v = result[m]
+            lines.append(
+                f"CLI vs API, same model: {m} - {model} = {_fmt(diff)}, tau {v['kendall_tau']:+.2f}, top {v['top_arm']}"
+            )
+            notes += [
+                f"CLI vs API, same model ({m} minus {model}, per persona over the arms, call 0): {_fmt(diff)}; "
+                f"noise threshold {noise:.2f}.",
+                "",
+            ]
+        rules[9] = "; ".join(lines)
         arms = len(set(main["arm"]) & set(pd.concat([runs[r] for r in a.cross_model[1:]])["arm"]))
         pairs = arms * (arms - 1) // 2
         rows = [[m, v["kendall_tau"], v["top_arm"], v["top_matches"]] for m, v in result.items()]
@@ -225,7 +246,7 @@ def build(cfg: Config, records: dict[str, list[Record]], personas: list[Persona]
             f"Call-0 arm means against {model}. With {pairs} arm pairs tau moves in steps of {2 / pairs:.2f} "
             f"(one swapped pair: {1 - 2 / pairs:.2f}), so it describes agreement of order, not a test."
         )
-        return _table(["model", "Kendall tau", "top arm", "same top arm"], rows, intro)
+        return [*_table(["model", "Kendall tau", "top arm", "same top arm"], rows, intro), *notes]
 
     section("Across model families: rule 9", [a.main], cross_body)
 

@@ -45,6 +45,9 @@ def test_a_synthetic_study_reports_every_section(study: tuple[Config, list[Perso
     assert "- Rule 10 (backstory less caricature): " in md
     assert numbers["rule9.openai:gpt-6-luna.kendall_tau"] > 0.5  # S1, S2, S3 and C0 tie in the fake but for jitter
     assert numbers["rule9.claude-cli:claude-opus-5-5.top_arm"] == "S4"
+    twin = "CLI vs API, same model: anthropic:claude-sonnet-5-5 - claude-cli:claude-sonnet-5-5 = "
+    assert twin in rules[8]
+    assert abs(numbers["rule9_same_model.anthropic:claude-sonnet-5-5.mean"]) < 100 / 12  # jitter: one check step
     assert "steps of 0.13" in md  # 6 arms: 15 pairs
     first = (cfg.study.results / "RESULTS.md").read_bytes()
     assert report.write(cfg, personas) == []
@@ -53,7 +56,7 @@ def test_a_synthetic_study_reports_every_section(study: tuple[Config, list[Perso
 
 def test_missing_runs_are_marked_not_run(study: tuple[Config, list[Persona]], tmp_path: Path) -> None:
     cfg, personas = study
-    _run_all(cfg, personas, tmp_path / "c", skip=("placebo", "cross-claude", "cross-api"))
+    _run_all(cfg, personas, tmp_path / "c", skip=("placebo", "cross-claude", "cross-anthropic", "cross-api"))
     assert report.write(cfg, personas) == []
     md = (cfg.study.results / "RESULTS.md").read_text()
     assert "Not run yet: placebo." in md

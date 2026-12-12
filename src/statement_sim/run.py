@@ -118,17 +118,19 @@ def prompt_for(cfg: Config, run: str, cell: Cell, personas: Sequence[Persona]) -
     return pr.build(cfg.frame, person, cfg.arms[cell.arm], cfg.questions, cell.persona_id)
 
 
-def estimate(cfg: Config, run: str, personas: Sequence[Persona]) -> tuple[int, float]:
-    """Calls and estimated USD for a run: prompt characters / 4 as input tokens, each model's expected
-    output tokens and prices from study.toml. Ignores retries, caching and the CLI's own context."""
-    calls, usd = 0, 0.0
+def estimate(cfg: Config, run: str, personas: Sequence[Persona]) -> dict[str, tuple[int, float]]:
+    """Calls and estimated USD per model for a run: prompt characters / 4 as input tokens, each model's
+    expected output tokens and prices from study.toml. Ignores retries, caching and the CLI's own context."""
+    out: dict[str, tuple[int, float]] = {}
     for model in cfg.runs[run].models:
+        calls, usd = 0, 0.0
         for cell in cells(cfg, run, model):
             p = prompt_for(cfg, run, cell, personas)
             tokens_in = (len(p.system) + len(p.user) + len(json.dumps(p.schema))) // 4
             usd += cost((tokens_in, cfg.models[model].output_tokens, 0, 0), cfg.models[model])
             calls += 1
-    return calls, usd
+        out[model] = (calls, usd)
+    return out
 
 
 def _judge(cfg: Config, r: Reply | Record, model: str) -> tuple[pr.Answer | None, pr.Failure | None]:

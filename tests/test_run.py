@@ -109,9 +109,10 @@ def test_max_usd_holds_across_models_and_a_rerun_resumes(study: Study, tmp_path:
 
 def test_estimate_counts_every_cell_for_every_model(study: Study) -> None:
     cfg, personas = study
-    calls, usd = rn.estimate(cfg, "cross-api", personas)
-    assert calls == 4 * 6 * len(personas)
-    assert 0 < usd < calls * 0.01
+    per_model = rn.estimate(cfg, "cross-api", personas)
+    assert list(per_model) == list(cfg.runs["cross-api"].models)
+    assert all(calls == 6 * len(personas) and 0 < usd < calls * 0.01 for calls, usd in per_model.values())
+    assert per_model["openai:gpt-6-luna"][1] < per_model["openai:gpt-6.1-terra"][1]  # $0.10 vs $1.00 per M input
 
 
 def test_no_key_reaches_the_cache_or_raw_records(study: Study, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

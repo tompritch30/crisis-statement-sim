@@ -226,6 +226,12 @@ output_tokens = 350
 max_output_tokens = 8192
 effort = "low"                 # the same effort as the CLI path
 
+[models."anthropic:claude-haiku-5-5"]
+usd_per_mtok = [0.10, 0.50]    # Anthropic list price, Dec 2026 (prompts under 100K tokens)
+output_tokens = 350
+max_output_tokens = 8192
+effort = "low"
+
 [models."openai:gpt-6-luna"]
 usd_per_mtok = [0.10, 0.50]
 output_tokens = 400            # includes reasoning tokens, billed as output
@@ -305,6 +311,15 @@ calls = 1
 mode = "full"
 models = ["claude-cli:claude-haiku-5-5", "claude-cli:claude-opus-5-5"]
 
+# The Anthropic API, without the CLI's added context. Its Sonnet is the main model by another route,
+# paired with main's call 0 (rule 9, "CLI vs API, same model"). Needs ANTHROPIC_API_KEY.
+[runs.cross-anthropic]
+arms = ["S1", "S2", "S3", "S4", "C0", "N"]
+personas = 100
+calls = 1
+mode = "full"
+models = ["anthropic:claude-haiku-5-5", "anthropic:claude-sonnet-5-5"]
+
 [runs.cross-api]
 arms = ["S1", "S2", "S3", "S4", "C0", "N"]
 personas = 100
@@ -328,7 +343,7 @@ slopes_reported = [["S4", "N"], ["S4", "S1"]]
 subgroup = "conbus"                      # 1 a great deal, 2 only some, 3 hardly any
 modes = { none = "none", demographics = "demographics", full = "main" }
 placebo = "placebo"
-cross_model = ["main", "cross-claude", "cross-api"]
+cross_model = ["main", "cross-claude", "cross-anthropic", "cross-api"]
 caricature_max = 0.6                     # rule 5
 backstory = "backstory"                  # rule 10
 human_r2 = 0.19                          # rule 10: persona attributes' R² in human data (DECISIONS v2-19)

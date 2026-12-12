@@ -50,9 +50,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "estimate":
         total = [0, 0.0]
         for name in cfg.runs:
-            calls, usd = run.estimate(cfg, name, people)
+            per_model = run.estimate(cfg, name, people)
+            calls, usd = sum(c for c, _ in per_model.values()), sum(u for _, u in per_model.values())
             total = [total[0] + calls, total[1] + usd]
             print(f"{name}: {calls} calls, ~${usd:.2f} estimated")
+            for model, (c, u) in per_model.items():
+                print(f"  {model}: {c} calls, ~${u:.2f}")
         print(f"all runs: {total[0]} calls, ~${total[1]:.2f} estimated (prices in study.toml; verify before running)")
         return 0
     if args.command == "report":
@@ -61,8 +64,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"refusing to write results: {hit}", file=sys.stderr)
         return 1 if hits else 0
 
-    calls, usd = run.estimate(cfg, args.name, people)
-    print(f"{args.name}: {calls} calls, ~${usd:.2f} estimated")
+    for model, (calls, usd) in run.estimate(cfg, args.name, people).items():
+        print(f"{args.name} {model}: {calls} calls, ~${usd:.2f} estimated")
     budget = run.Budget(args.max_usd)
     for model in cfg.runs[args.name].models:
         try:
