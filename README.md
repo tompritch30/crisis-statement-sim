@@ -12,11 +12,21 @@ v1 recommended statement 4 (recall the affected units, halt shipments today). It
 
 ## Why v2
 
-A cold review of v1 found two weak points: the code was larger than the job (about 4,400 lines), and the personas were caricatures. Each v1 persona carried demographics from an energy survey plus one assigned line on trust in big business. A pilot showed that line alone explained 90-97% of the variance in trust answers (in human surveys, persona attributes explain about 20%), and every low-trust persona answered 2 or 3 out of 10.
+A cold review of v1 found two weak points: the code was larger than the job (about 4,400 lines), and the personas were caricatures. Each v1 persona carried demographics from an energy survey plus one assigned line on trust in big business. A pilot showed that line alone explained 90-97% of the variance in trust answers (in human data, persona attributes explain about 19%; DECISIONS v2-19), and every low-trust persona answered 2 or 3 out of 10.
 
 v2 keeps the same 100 households, frame and questions, and replaces the assigned trust line with real attitudes: each household is matched to a respondent in the 2024 General Social Survey (GSS), and that person's own answers on confidence in major companies, confidence in the press, trust in people and business leaders' motives become the persona's attitude lines. The attitudes keep their real correlations with each other and with demographics. Party is stored for checks but never shown to the model.
 
-v2 is built but not yet run. Its rules are fixed in [docs/PREREG-v2.md](docs/PREREG-v2.md), and its RESULTS.md opens with one pass or fail line per rule.
+## v2 result
+
+Rules fixed before the main run: [docs/PREREG-v2.md](docs/PREREG-v2.md). Full numbers: [results/RESULTS.md](results/RESULTS.md).
+
+**Recommendation: lead with statement 4**, provided the company can stop sales today and has a remedy ready. On "check your unit or contact the company" (0-100) the personas scored statement 4 at 77.8, accountability 74.0, transparency 71.0, independent review 68.2, the holding statement 66.3 and the denial 61.9. Statement 4's lead over statement 1 (+3.7, 95% CI +3.0 to +4.5) is above the run-to-run noise (2.86).
+
+- **The recall does the work.** With the recall in the news story for both, statements 1 and 4 tie (80.0 and 79.8), so the CEO can use statement 1's tone as long as the recall leads.
+- **The denial is the one to avoid.** It is the only statement that lowers action against the holding statement (-4.5), while nudging trust up (+0.1). Its effect grows with confidence in major companies (slope -4.8 per step, CI -6.3 to -3.2): it works best on the owners who trust companies most.
+- **Checks that passed:** the denial came last, the ranking is the same at every level of confidence in companies, personas add spread (SD 3.7 with no persona, 5.2 with demographics, 5.8 with attitudes), and an irrelevant line shown to half the personas changed nothing.
+- **The check that failed:** real attitudes did not end the caricature. The persona fields still explain 89% of the variation in trust answers, against a ceiling of 93% and about 19% in comparable human data (Suchecki and Flores 2026, a different measure; DECISIONS v2-19). So trust the ranking, not the spread of opinion.
+- **Not run yet:** the same study on OpenAI and Gemini models (rule 9), which needs API keys; one command, about $1.34.
 
 ## How v2 works
 
@@ -45,7 +55,7 @@ v2 is built but not yet run. Its rules are fixed in [docs/PREREG-v2.md](docs/PRE
 - `study.toml`: the brief as data.
 - `src/statement_sim/`: `config.py` (loads `study.toml`), `personas.py`, `prompt.py`, `providers.py`, `run.py`, `analysis.py`, `report.py`, `leaks.py` (secret and private-path scan), `__main__.py` (`python -m statement_sim personas | estimate | run | report`).
 - `tests/`: real RECS and GSS rows as fixtures; fakes only at the model boundary.
-- `data/personas_v2.jsonl` and its meta file; `results/raw/` for v2 replies once run.
+- `data/personas_v2.jsonl` and its meta file; `results/raw/` for v2 replies.
 - `results/v1/`: v1's results, raw replies and personas, frozen as files.
 - `docs/`: v1 plan and pre-registration, decisions (v1 and v2), agent log, engineering rules, research notes.
 
