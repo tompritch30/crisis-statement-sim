@@ -24,12 +24,12 @@ Every number below comes from a language model answering as survey personas, not
 | cross-claude | 1200 | 0 | - | $0.00 |
 | cross-anthropic | 1200 | 1200 | - | $3.52 |
 | cross-api | 2400 | 2400 | - | $2.15 |
-| cross-repeat-anthropic | 400 | 0 | - | $0.00 |
-| cross-repeat-openai | 800 | 0 | - | $0.00 |
-| cross-repeat-gemini | 800 | 0 | - | $0.00 |
-| cross-recall-anthropic | 200 | 0 | - | $0.00 |
-| cross-recall-openai | 400 | 0 | - | $0.00 |
-| cross-recall-gemini | 400 | 0 | - | $0.00 |
+| cross-repeat-anthropic | 400 | 400 | - | $0.11 |
+| cross-repeat-openai | 800 | 800 | - | $0.70 |
+| cross-repeat-gemini | 800 | 800 | - | $0.73 |
+| cross-recall-anthropic | 200 | 200 | - | $0.06 |
+| cross-recall-openai | 400 | 400 | - | $0.35 |
+| cross-recall-gemini | 400 | 400 | - | $0.37 |
 
 ## Main run (claude-cli:claude-sonnet-5-5): rules 1 and 3
 
@@ -169,9 +169,9 @@ Reported only; never changes the recommendation (PREREG-v3 amendment, 12 Dec 202
 | model | top two | gap, paired [95% CI] | noise | gap > noise | S4-recall - S1-recall [95% CI] | within noise |
 |---|---|---|---|---|---|---|
 | claude-cli:claude-sonnet-5-5 | S4 > S1 | +2.08 [+0.92, +3.33] (n=100) | 3.02 | no | -0.16 [-0.83, +0.50] (n=100), v2 | yes (v2, noise 2.86) |
-| anthropic:claude-haiku-5-5 | S4 > S1 | +5.50 [+3.17, +7.83] (n=100) | n/a | n/a | not run yet | n/a |
-| openai:gpt-6-luna | S4 > S1 | +1.08 [-0.92, +3.00] (n=100) | n/a | n/a | not run yet | n/a |
-| openai:gpt-6.1-terra | S4 > S1 | +18.50 [+16.58, +20.33] (n=100) | n/a | n/a | not run yet | n/a |
-| gemini:gemini-3.8-flash | S4 > S1 | +4.17 [+2.42, +6.08] (n=100) | n/a | n/a | not run yet | n/a |
-| gemini:gemini-3.5-flash-lite | S4 > S1 | +14.83 [+12.33, +17.33] (n=100) | n/a | n/a | not run yet | n/a |
+| anthropic:claude-haiku-5-5 | S4 > S1 | +5.50 [+3.17, +7.83] (n=100) | 8.80 | no | +2.33 [-0.92, +5.50] (n=100) | yes |
+| openai:gpt-6-luna | S4 > S1 | +1.08 [-0.92, +3.08] (n=100) | 6.15 | no | -1.92 [-3.75, -0.33] (n=100) | yes |
+| openai:gpt-6.1-terra | S4 > S1 | +18.50 [+16.58, +20.33] (n=100) | 5.16 | yes | -0.00 [-0.92, +0.75] (n=100) | yes |
+| gemini:gemini-3.8-flash | S4 > S1 | +4.17 [+2.25, +6.17] (n=100) | 7.17 | no | -1.67 [-2.83, -0.67] (n=100) | yes |
+| gemini:gemini-3.5-flash-lite | S4 > S1 | +14.83 [+12.42, +17.33] (n=100) | 7.01 | yes | -0.08 [-3.00, +2.75] (n=100) | yes |
 

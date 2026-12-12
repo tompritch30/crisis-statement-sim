@@ -52,7 +52,8 @@ The main measure is an action index from three answers: will you check whether y
   | Gemini 3.5 Flash-Lite | 68.8 | 53.9 | 50.2 | 49.1 | 50.3 | 47.4 |
 
   Recall is first on all seven. How far ahead it is depends on the model: about 2 points over accountability on Claude Sonnet, 15 to 18 on GPT-6.1 Terra and Gemini Flash-Lite. Levels differ too, from Haiku's cautious 34 to 49 to Gemini Flash's 57 to 84, so the absolute numbers say more about the model than about owners. Sonnet through the CLI was the most uniform of all (spread between personas 2.6 on the holding statement, against 4 to 12 elsewhere).
-- **On Sonnet alone the gap is small.** Recall leads accountability by 2.2 points, inside the noise of 3.0, so on this measure alone the two are too close to call. v2's recall test carries the recommendation, and the other models agree with it.
+- **The recall does the work, on every model.** Each model also answered with "the company has announced a recall" already in the news story, for accountability and recall only. Then the two tie on all six models, within each model's own noise. GPT-6.1 Terra is the clearest case: an 18.5-point lead for recall drops to 0.0. Each model also answered statements 1 to 4 a second time, to measure its own noise, and recall's normal lead beats that noise only on GPT-6.1 Terra (18.5 against 5.2) and Gemini Flash-Lite (14.8 against 7.0). Table: "Per model: noise and recall test" in RESULTS.
+- **On Sonnet alone the gap is small.** Recall leads accountability by 2.2 points, inside the noise of 3.0, so on this measure alone the two are too close to call. The recall test, now run on every model, carries the recommendation.
 - **Labelled answers made the model pick a safe default.** On Sonnet through the CLI (main, call 0) nearly every answer was "Probably will" for checking (97%), "Might or might not" for contacting (94%) and "Stop using it until I hear more" (91%). On the other models the most common contact answer covered only about 38 to 78%. The statements differ only in the few answers that leave the default. That cured the round-number bunching but squeezed the gaps, which is a known way LLM survey answers go wrong (too little variety).
 - **The caricature is still there.** Persona fields explain 83% of the trust answers, against about 19% in people. So trust the ranking, not the spread of opinion. With no persona at all Sonnet still put recall first and the denial last (recall 59.0, accountability 58.3, holding 58.3, denial 51.7, 25 calls each), and its answers to accountability and holding were identical on every call, so the ranking is largely the model's own view.
 - **The denial puts the most loyal owners off acting the most.** Its effect grows with confidence in big companies, the same as in v2. Owners with a great deal of confidence put accountability narrowly first, but that group is 17 personas, so it's a hint.
@@ -83,7 +84,7 @@ The whole brief lives in `study.toml`: the statements, the news story, the quest
 | cross-anthropic | 6 x 100, Haiku 5.5 and Sonnet 5.5 | 1,200 | Anthropic API |
 | cross-api | 6 x 100, GPT-6 Luna, GPT-6.1 Terra, Gemini 3.8 Flash, Gemini 3.5 Flash-Lite | 2,400 | OpenAI and Gemini APIs |
 
-The API runs cost about $5.67 in total (Anthropic $3.52, Gemini $1.09, OpenAI $1.05), with no failed replies. Model ids, prices and effort settings are in `study.toml`, checked against the providers' pricing pages on 12 Dec 2026.
+The API runs cost about $8.00 in total (Anthropic $3.69, Gemini $2.19, OpenAI $2.11), with no failed replies. That includes the second calls and recall tests on the five cheaper models (about $2.33). Model ids, prices and effort settings are in `study.toml`, checked against the providers' pricing pages on 12 Dec 2026.
 
 ## Limits
 
