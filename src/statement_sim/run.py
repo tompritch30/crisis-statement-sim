@@ -90,6 +90,7 @@ class Record(BaseModel):
     answer: pr.Answer | None
     failure: pr.Failure | None
     tokens: tuple[int, int]
+    cache_read_tokens: int = 0
     cost_usd: float | None
     cached: bool
 
@@ -105,7 +106,7 @@ def cells(cfg: Config, run: str, model: str) -> list[Cell]:
 
 def settings(cfg: Config, model: str) -> dict[str, Any]:
     """Everything about a model that can change its replies (not its prices), for records and cache keys."""
-    return {"model": model, **cfg.models[model].model_dump(include={"effort", "thinking_budget", "max_output_tokens"})}
+    return {"model": model, **cfg.models[model].model_dump(include={"effort", "thinking_level", "max_output_tokens"})}
 
 
 def _sha256(value: object) -> str:

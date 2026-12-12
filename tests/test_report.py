@@ -35,7 +35,7 @@ def test_a_synthetic_study_reports_every_section(study: tuple[Config, list[Perso
     assert "Rule 5 (less caricature): FAIL" in rules[4]  # the fake's trust is its CONBUS line: R² 1
     assert "Rule 6 (personas add spread): PASS" in rules[5]
     assert "Rule 8 (by subgroup): SAME IN EVERY GROUP" in rules[7]
-    assert "Rule 9 (cross-model, reported only): HOLDS ACROSS MODEL FAMILIES" in rules[8]
+    assert "Rule 9 (cross-model, reported only): HOLDS ACROSS MODELS" in rules[8]
     assert numbers["noise_threshold"] > 0
     assert numbers["rule4.action_index.S1-N.high"] < 0
     assert numbers["rule5.r2"] == pytest.approx(1.0)
@@ -43,7 +43,8 @@ def test_a_synthetic_study_reports_every_section(study: tuple[Config, list[Perso
     assert numbers["rule10.full.r2"] == pytest.approx(1.0)
     assert numbers["rule10.backstory.r2"] == pytest.approx(0.25)
     assert "- Rule 10 (backstory less caricature): " in md
-    assert numbers["rule9.openai:gpt-5-mini.kendall_tau"] > 0.5  # S1, S2, S3 and C0 tie in the fake but for jitter
+    assert numbers["rule9.openai:gpt-6-luna.kendall_tau"] > 0.5  # S1, S2, S3 and C0 tie in the fake but for jitter
+    assert numbers["rule9.claude-cli:claude-opus-5-5.top_arm"] == "S4"
     assert "steps of 0.13" in md  # 6 arms: 15 pairs
     first = (cfg.study.results / "RESULTS.md").read_bytes()
     assert report.write(cfg, personas) == []
@@ -52,21 +53,22 @@ def test_a_synthetic_study_reports_every_section(study: tuple[Config, list[Perso
 
 def test_missing_runs_are_marked_not_run(study: tuple[Config, list[Persona]], tmp_path: Path) -> None:
     cfg, personas = study
-    _run_all(cfg, personas, tmp_path / "c", skip=("placebo", "cross-model"))
+    _run_all(cfg, personas, tmp_path / "c", skip=("placebo", "cross-claude", "cross-api"))
     assert report.write(cfg, personas) == []
     md = (cfg.study.results / "RESULTS.md").read_text()
     assert "Not run yet: placebo." in md
-    assert "Not run yet: cross-model." in md
+    assert "No other model answered." in md
+    assert "- Rule 9 (cross-model, reported only): not run yet" in md
     assert "- Rule 7 (placebo): not run yet" in md
 
 
 def test_report_refuses_to_write_when_a_raw_file_leaks(study: tuple[Config, list[Persona]], tmp_path: Path) -> None:
     cfg, personas = study
     leaky = FakeProvider(answer=lambda s, u, sc: {**persona_answer(s, u, sc), "reaction": "see /home/someone/notes"})
-    rn.run(cfg, "pilot-full", leaky, personas, cache=tmp_path / "c")
+    rn.run(cfg, "placebo", leaky, personas, cache=tmp_path / "c")
     hits = report.write(cfg, personas)
     assert hits
-    assert all(h.startswith("pilot-full.jsonl:") for h in hits)
+    assert all(h.startswith("placebo.jsonl:") for h in hits)
     assert any("/home/ path" in h for h in hits)
     assert not (cfg.study.results / "RESULTS.md").exists()
     assert "someone" not in " ".join(hits)

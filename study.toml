@@ -197,15 +197,27 @@ member = "2024/GSS2024.dta"
 
 # --- Models -----------------------------------------------------------------------------------
 # "provider:model". usd_per_mtok = [input, output] per million tokens; cache_usd_per_mtok = [write,
-# read]. Used for the pre-run estimate and for API cost (the CLI reports its own). output_tokens is
-# the expected output per call, reasoning included, for the estimate only. effort = Claude effort or
-# OpenAI reasoning effort; thinking_budget = Gemini thinking tokens (0 turns thinking off).
-# VERIFY every price and the openai and gemini ids before a paid run.
+# read]; without a cache price, cached input is billed at the input price. Used for the pre-run
+# estimate and for API cost (the CLI reports its own). output_tokens is the expected output per call,
+# reasoning included, for the estimate only. effort = Claude effort or OpenAI reasoning effort;
+# thinking_level = Gemini 3 thinking level. Ids and prices checked on the providers' pages, 12 Dec 2026.
 [models."claude-cli:claude-sonnet-5-5"]
 usd_per_mtok = [2.0, 10.0]
 output_tokens = 300            # v1 averaged 276 with the same items
 max_output_tokens = 4096       # recorded but not applied: the CLI has no flag for it
 effort = "low"                 # v1's setting
+
+[models."claude-cli:claude-haiku-5-5"]
+usd_per_mtok = [0.10, 0.50]    # Anthropic list price, Dec 2026 (prompts under 100K tokens)
+output_tokens = 300
+max_output_tokens = 4096       # recorded but not applied: the CLI has no flag for it
+effort = "low"
+
+[models."claude-cli:claude-opus-5-5"]
+usd_per_mtok = [4.0, 20.0]     # Anthropic list price, Dec 2026
+output_tokens = 300
+max_output_tokens = 4096       # recorded but not applied: the CLI has no flag for it
+effort = "low"
 
 [models."anthropic:claude-sonnet-5-5"]
 usd_per_mtok = [2.0, 10.0]     # Anthropic list price, Dec 2026
@@ -214,36 +226,34 @@ output_tokens = 350
 max_output_tokens = 8192
 effort = "low"                 # the same effort as the CLI path
 
-[models."openai:gpt-5-mini"]
-usd_per_mtok = [0.25, 2.0]     # VERIFY id and price before running
-output_tokens = 450            # includes reasoning tokens, billed as output
+[models."openai:gpt-6-luna"]
+usd_per_mtok = [0.10, 0.50]
+output_tokens = 400            # includes reasoning tokens, billed as output
 max_output_tokens = 8192
-effort = "minimal"
+effort = "none"
 
-[models."gemini:gemini-2.5-flash"]
-usd_per_mtok = [0.30, 2.50]    # VERIFY id and price before running
-output_tokens = 300
+[models."openai:gpt-6.1-terra"]
+usd_per_mtok = [1.00, 5.00]
+output_tokens = 400            # includes reasoning tokens, billed as output
 max_output_tokens = 8192
-thinking_budget = 0
+effort = "none"
+
+[models."gemini:gemini-3.8-flash"]
+usd_per_mtok = [0.75, 3.75]    # rises in Jan 2027
+output_tokens = 400
+max_output_tokens = 8192
+thinking_level = "low"         # the lowest this model offers (no "minimal")
+
+[models."gemini:gemini-3.5-flash-lite"]
+usd_per_mtok = [0.30, 2.50]
+output_tokens = 400
+max_output_tokens = 8192
+thinking_level = "minimal"
 
 # --- Runs -------------------------------------------------------------------------------------
 # personas = ids 0..n-1; calls = calls per persona and arm; mode = full | demographics | none | placebo |
 # backstory.
 # In mode "none" the ids only number the calls (and alternate the option order).
-[runs.pilot-full]
-arms = ["C0", "S4", "N"]
-personas = 20
-calls = 1
-mode = "full"
-models = ["claude-cli:claude-sonnet-5-5"]
-
-[runs.pilot-demographics]
-arms = ["C0", "S4", "N"]
-personas = 20
-calls = 1
-mode = "demographics"
-models = ["claude-cli:claude-sonnet-5-5"]
-
 [runs.main]
 arms = ["S1", "S2", "S3", "S4", "C0", "N"]
 personas = 100
@@ -286,13 +296,21 @@ calls = 1
 mode = "backstory"
 models = ["claude-cli:claude-sonnet-5-5"]
 
-# Other model families on the main arms, one call each, compared with main's call 0.
-[runs.cross-model]
+# Other models on the main arms, one call each, compared with main's call 0 (rule 9). Same prompt
+# for every model; cross-api skips a model whose API key is not set.
+[runs.cross-claude]
 arms = ["S1", "S2", "S3", "S4", "C0", "N"]
-personas = 100                # run with --max-usd 5 (DECISIONS v2-20)
+personas = 100
 calls = 1
 mode = "full"
-models = ["openai:gpt-5-mini", "gemini:gemini-2.5-flash"]
+models = ["claude-cli:claude-haiku-5-5", "claude-cli:claude-opus-5-5"]
+
+[runs.cross-api]
+arms = ["S1", "S2", "S3", "S4", "C0", "N"]
+personas = 100
+calls = 1
+mode = "full"
+models = ["openai:gpt-6-luna", "openai:gpt-6.1-terra", "gemini:gemini-3.8-flash", "gemini:gemini-3.5-flash-lite"]
 
 # --- Analysis (offline): docs/PREREG-v2.md rules 1-9 -------------------------------------------
 [analysis]
@@ -310,7 +328,7 @@ slopes_reported = [["S4", "N"], ["S4", "S1"]]
 subgroup = "conbus"                      # 1 a great deal, 2 only some, 3 hardly any
 modes = { none = "none", demographics = "demographics", full = "main" }
 placebo = "placebo"
-cross_model = ["main", "cross-model"]
+cross_model = ["main", "cross-claude", "cross-api"]
 caricature_max = 0.6                     # rule 5
 backstory = "backstory"                  # rule 10
 human_r2 = 0.19                          # rule 10: persona attributes' R² in human data (DECISIONS v2-19)

@@ -39,6 +39,7 @@ class Reply(BaseModel):
     cost_usd: float | None
     tokens: tuple[int, int]  # input, output
     stop: str | None = None
+    cache_read_tokens: int = 0  # input tokens read from the provider's prompt cache, part of tokens[0]
 
 
 class Provider(Protocol):
@@ -135,7 +136,15 @@ class ClaudeCli:
         tokens_in = sum(usage.get(f"{k}input_tokens", 0) for k in ("", "cache_creation_", "cache_read_"))
         text = out.get("result", "") if parsed is None else json.dumps(parsed)
         tokens, cost_usd = (tokens_in, usage.get("output_tokens", 0)), out.get("total_cost_usd")
-        return Reply(text=text, model_served=models[0], cost_usd=cost_usd, tokens=tokens, stop=out.get("stop_reason"))
+        cached = usage.get("cache_read_input_tokens", 0)
+        return Reply(
+            text=text,
+            model_served=models[0],
+            cost_usd=cost_usd,
+            tokens=tokens,
+            stop=out.get("stop_reason"),
+            cache_read_tokens=cached,
+        )
 
 
 _Tokens = tuple[int, int, int, int]
@@ -166,7 +175,12 @@ class _Api:
             raise ProviderError(scrub(f"{self.id}: {type(exc).__name__}: {exc}")[:500]) from None
         tokens_in = tokens[0] + tokens[2] + tokens[3]
         return Reply(
-            text=text, model_served=served, cost_usd=cost(tokens, self._spec), tokens=(tokens_in, tokens[1]), stop=stop
+            text=text,
+            model_served=served,
+            cost_usd=cost(tokens, self._spec),
+            tokens=(tokens_in, tokens[1]),
+            stop=stop,
+            cache_read_tokens=tokens[3],
         )
 
     def _call(self, system: str, user: str, schema: dict[str, Any]) -> tuple[str, str, _Tokens, str | None]:
@@ -201,7 +215,8 @@ class OpenAI(_Api):
         refused = any(getattr(c, "type", "") == "refusal" for o in r.output for c in getattr(o, "content", None) or [])
         cut = r.status == "incomplete" and getattr(r.incomplete_details, "reason", "") == "max_output_tokens"
         stop = "refusal" if refused else "max_tokens" if cut else r.status
-        return r.output_text, r.model, (r.usage.input_tokens, r.usage.output_tokens, 0, 0), stop
+        cached = getattr(getattr(r.usage, "input_tokens_details", None), "cached_tokens", 0) or 0  # in input_tokens
+        return r.output_text, r.model, (r.usage.input_tokens - cached, r.usage.output_tokens, 0, cached), stop
 
 
 class Gemini(_Api):
@@ -210,8 +225,8 @@ class Gemini(_Api):
     def _call(self, system: str, user: str, schema: dict[str, Any]) -> tuple[str, str, _Tokens, str | None]:
         config: dict[str, Any] = {"system_instruction": system, "response_mime_type": "application/json"}
         config |= {"response_json_schema": schema, "max_output_tokens": self._spec.max_output_tokens}
-        if self._spec.thinking_budget is not None:
-            config["thinking_config"] = {"thinking_budget": self._spec.thinking_budget}
+        if self._spec.thinking_level is not None:
+            config["thinking_config"] = {"thinking_level": self._spec.thinking_level}
         r = self._client.models.generate_content(model=self._model, contents=user, config=config)
         u = r.usage_metadata
         finish = str(getattr(r.candidates[0], "finish_reason", "")) if r.candidates else ""
@@ -223,7 +238,8 @@ class Gemini(_Api):
             stop = "refusal" if "SAFETY" in finish or "PROHIBITED" in finish else finish
         tokens_out = (u.candidates_token_count or 0) + (u.thoughts_token_count or 0)  # thinking is billed as output
         text = (r.text or "") if r.candidates else ""
-        return text, r.model_version or "", (u.prompt_token_count or 0, tokens_out, 0, 0), stop
+        cached = getattr(u, "cached_content_token_count", 0) or 0  # included in prompt_token_count
+        return text, r.model_version or "", ((u.prompt_token_count or 0) - cached, tokens_out, 0, cached), stop
 
 
 def make(model_id: str, spec: Model) -> Provider:

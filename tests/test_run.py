@@ -30,25 +30,25 @@ def test_cells_cover_the_run_in_a_fixed_shuffle(study: Study) -> None:
 def test_a_run_records_every_call_and_resumes_without_new_calls(study: Study, tmp_path: Path) -> None:
     cfg, personas = study
     fake = FakeProvider()
-    kept = rn.run(cfg, "pilot-full", fake, personas, cache=tmp_path / "cache", workers=2)
-    assert len(kept) == len(fake.calls) == 3 * len(personas)
+    kept = rn.run(cfg, "placebo", fake, personas, cache=tmp_path / "cache", workers=2)
+    assert len(kept) == len(fake.calls) == 2 * len(personas)
     assert all(r.answer is not None and not r.cached for r in kept.values())
-    settings = {"model": fake.id, "effort": "low", "thinking_budget": None, "max_output_tokens": 4096}
+    settings = {"model": fake.id, "effort": "low", "thinking_level": None, "max_output_tokens": 4096}
     assert all(r.settings == settings and r.harness == rn.HARNESS for r in kept.values())
     again = FakeProvider()
-    assert rn.run(cfg, "pilot-full", again, personas, cache=tmp_path / "cache") == kept
+    assert rn.run(cfg, "placebo", again, personas, cache=tmp_path / "cache") == kept
     assert again.calls == []
     fresh = FakeProvider()  # a new raw file but the same cache: replies come from the cache
-    (cfg.study.results / "raw" / "pilot-full.jsonl").unlink()
-    assert all(r.cached for r in rn.run(cfg, "pilot-full", fresh, personas, cache=tmp_path / "cache").values())
+    (cfg.study.results / "raw" / "placebo.jsonl").unlink()
+    assert all(r.cached for r in rn.run(cfg, "placebo", fresh, personas, cache=tmp_path / "cache").values())
     assert fresh.calls == []
 
 
 def test_the_same_cell_in_another_run_is_a_new_call(study: Study, tmp_path: Path) -> None:
     cfg, personas = study
     fakes = FakeProvider(), FakeProvider()
-    rn.run(cfg, "pilot-full", fakes[0], personas, cache=tmp_path / "c")
-    renamed = cfg.model_copy(update={"runs": {**cfg.runs, "pilot-2": cfg.runs["pilot-full"]}})
+    rn.run(cfg, "placebo", fakes[0], personas, cache=tmp_path / "c")
+    renamed = cfg.model_copy(update={"runs": {**cfg.runs, "pilot-2": cfg.runs["placebo"]}})
     rn.run(renamed, "pilot-2", fakes[1], personas, cache=tmp_path / "c")
     assert len(fakes[1].calls) == len(fakes[0].calls) > 0
 
@@ -62,55 +62,55 @@ def test_a_rejected_reply_is_kept_and_retried_once(study: Study, tmp_path: Path)
         first = seen.count(user) == 1 and "recalling" in user
         return "I'd rather not." if first else persona_answer(system, user, schema)
 
-    kept = rn.run(cfg, "pilot-full", FakeProvider(flaky), personas, cache=tmp_path / "c", workers=1)
-    lines = [json.loads(x) for x in (cfg.study.results / "raw" / "pilot-full.jsonl").read_text().splitlines()]
+    kept = rn.run(cfg, "placebo", FakeProvider(flaky), personas, cache=tmp_path / "c", workers=1)
+    lines = [json.loads(x) for x in (cfg.study.results / "raw" / "placebo.jsonl").read_text().splitlines()]
     assert sum(x["failure"] == "no_json" for x in lines) >= 1
     assert all(r.answer for r in kept.values())
-    wrong = rn.run(cfg, "pilot-demographics", FakeProvider(served="claude-opus-5-5"), personas, cache=tmp_path / "c")
+    wrong = rn.run(cfg, "demographics", FakeProvider(served="claude-opus-5-5"), personas, cache=tmp_path / "c")
     assert {r.failure for r in wrong.values()} == {Failure.WRONG_MODEL}
     assert {r.attempt for r in wrong.values()} == {1}
 
 
 def test_resume_refuses_a_changed_prompt_or_provider_version(study: Study, tmp_path: Path) -> None:
     cfg, personas = study
-    rn.run(cfg, "pilot-full", FakeProvider(), personas, cache=tmp_path / "c")
+    rn.run(cfg, "placebo", FakeProvider(), personas, cache=tmp_path / "c")
     changed = cfg.model_copy(update={"personas": cfg.personas.model_copy(update={"none": "x", "full": "{attitudes}"})})
     with pytest.raises(rn.RunSettingsError, match="prompt"):
-        rn.run(changed, "pilot-full", FakeProvider(), personas, cache=tmp_path / "c")
+        rn.run(changed, "placebo", FakeProvider(), personas, cache=tmp_path / "c")
     newer = FakeProvider()
     newer.version = "fake 2"
     with pytest.raises(rn.RunSettingsError, match="fake 1"):
-        rn.run(cfg, "pilot-full", newer, personas, cache=tmp_path / "c")
+        rn.run(cfg, "placebo", newer, personas, cache=tmp_path / "c")
     model = "claude-cli:claude-sonnet-5-5"
     spec = cfg.models[model].model_copy(update={"effort": "high"})
     harder = cfg.model_copy(update={"models": {**cfg.models, model: spec}})
     with pytest.raises(rn.RunSettingsError, match="'effort': 'low'"):
-        rn.run(harder, "pilot-full", FakeProvider(), personas, cache=tmp_path / "c")
-    (harder.study.results / "raw" / "pilot-full.jsonl").unlink()
+        rn.run(harder, "placebo", FakeProvider(), personas, cache=tmp_path / "c")
+    (harder.study.results / "raw" / "placebo.jsonl").unlink()
     other = FakeProvider()  # other settings, other cache keys: every cell is a new call
-    rn.run(harder, "pilot-full", other, personas, cache=tmp_path / "c")
-    assert len(other.calls) == 3 * len(personas)
+    rn.run(harder, "placebo", other, personas, cache=tmp_path / "c")
+    assert len(other.calls) == 2 * len(personas)
 
 
 def test_max_usd_holds_across_models_and_a_rerun_resumes(study: Study, tmp_path: Path) -> None:
     cfg, personas = study
     budget = rn.Budget(2.5)
     with pytest.raises(rn.BudgetExceededError):
-        rn.run(cfg, "pilot-full", FakeProvider(cost_usd=1.0), personas, cache=tmp_path / "c", budget=budget, workers=1)
-    other = FakeProvider(model_id="openai:gpt-5-mini")  # the next model in the session gets no budget left
+        rn.run(cfg, "placebo", FakeProvider(cost_usd=1.0), personas, cache=tmp_path / "c", budget=budget, workers=1)
+    other = FakeProvider(model_id="openai:gpt-6-luna")  # the next model in the session gets no budget left
     with pytest.raises(rn.BudgetExceededError, match=r"spent \$3\.00 of --max-usd 2\.5"):
-        rn.run(cfg, "cross-model", other, personas, cache=tmp_path / "c", budget=budget)
+        rn.run(cfg, "cross-api", other, personas, cache=tmp_path / "c", budget=budget)
     assert other.calls == []
-    assert len(rn.load(cfg, cfg.study.results / "raw" / "pilot-full.jsonl")) == 3
+    assert len(rn.load(cfg, cfg.study.results / "raw" / "placebo.jsonl")) == 3
     finish = FakeProvider(cost_usd=1.0)
-    rn.run(cfg, "pilot-full", finish, personas, cache=tmp_path / "c")
-    assert len(finish.calls) == 3 * len(personas) - 3
+    rn.run(cfg, "placebo", finish, personas, cache=tmp_path / "c")
+    assert len(finish.calls) == 2 * len(personas) - 3
 
 
 def test_estimate_counts_every_cell_for_every_model(study: Study) -> None:
     cfg, personas = study
-    calls, usd = rn.estimate(cfg, "cross-model", personas)
-    assert calls == 2 * 6 * len(personas)
+    calls, usd = rn.estimate(cfg, "cross-api", personas)
+    assert calls == 4 * 6 * len(personas)
     assert 0 < usd < calls * 0.01
 
 
@@ -119,12 +119,12 @@ def test_no_key_reaches_the_cache_or_raw_records(study: Study, tmp_path: Path, m
     pytest.importorskip("openai")
     key = "sk-" + "Q7" * 20
     monkeypatch.setenv("OPENAI_API_KEY", key)
-    provider = pv.make("openai:gpt-5-mini", cfg.models["openai:gpt-5-mini"])  # a real SDK client holds the key
+    provider = pv.make("openai:gpt-6-luna", cfg.models["openai:gpt-6-luna"])  # a real SDK client holds the key
     text = json.dumps(persona_answer("", "", {"properties": {"action": {"enum": ["Get rid of it"]}}}))
     usage = ns(input_tokens=900, output_tokens=60)
-    response = ns(output=[], output_text=text, model="gpt-5-mini", status="completed", usage=usage)
+    response = ns(output=[], output_text=text, model="gpt-6-luna", status="completed", usage=usage)
     vars(provider)["_client"] = FakeSdk(ns(**vars(response), incomplete_details=None))  # only the network call is fake
-    kept = rn.run(cfg, "cross-model", provider, personas, cache=tmp_path / "c")
+    kept = rn.run(cfg, "cross-api", provider, personas, cache=tmp_path / "c")
     assert all(r.answer for r in kept.values())
     written = [p.read_text() for p in [*tmp_path.rglob("*.json"), *tmp_path.rglob("*.jsonl")]]
     assert written
@@ -141,7 +141,7 @@ def test_the_cli_stops_cleanly_at_the_budget(
     monkeypatch.setattr(config, "load", lambda path: cfg)
     monkeypatch.setattr(pv, "make", lambda model, spec: FakeProvider(model_id=model, cost_usd=1.0))
     monkeypatch.chdir(tmp_path)  # the reply cache goes to data/cache under here
-    assert main(["run", "pilot-full", "--max-usd", "2", "--workers", "1"]) == 3
+    assert main(["run", "placebo", "--max-usd", "2", "--workers", "1"]) == 3
     err = capsys.readouterr().err
     assert "stopped: spent $2.00 of --max-usd 2.0." in err
     assert "Traceback" not in err

@@ -215,10 +215,10 @@ def build(cfg: Config, records: dict[str, list[Record]], personas: list[Persona]
         if not result:
             return ["No other model answered.", ""]
         holds = all(v["top_matches"] for v in result.values())
-        rules[9] = f"{'HOLDS ACROSS MODEL FAMILIES' if holds else 'DOES NOT HOLD'}. " + "; ".join(
+        rules[9] = f"{'HOLDS ACROSS MODELS' if holds else 'DOES NOT HOLD'}. " + "; ".join(
             f"{m}: tau {v['kendall_tau']:+.2f}, top {v['top_arm']}" for m, v in result.items()
         )
-        arms = len(set(main["arm"]) & set(runs[a.cross_model[-1]]["arm"]))
+        arms = len(set(main["arm"]) & set(pd.concat([runs[r] for r in a.cross_model[1:]])["arm"]))
         pairs = arms * (arms - 1) // 2
         rows = [[m, v["kendall_tau"], v["top_arm"], v["top_matches"]] for m, v in result.items()]
         intro = (
@@ -227,7 +227,7 @@ def build(cfg: Config, records: dict[str, list[Record]], personas: list[Persona]
         )
         return _table(["model", "Kendall tau", "top arm", "same top arm"], rows, intro)
 
-    section("Across model families: rule 9", list(a.cross_model), cross_body)
+    section("Across model families: rule 9", [a.main], cross_body)
 
     head = [f"Rule {k} ({name}): {rules.get(k, 'not run yet')}" for k, name in RULES.items()]
     if not rules.get(3, "PASS").startswith("PASS"):

@@ -66,14 +66,14 @@ class Personas(_Frozen):
 
 
 class Model(_Frozen):
-    """One model's settings. `effort`: Claude effort or OpenAI reasoning effort; `thinking_budget`: Gemini."""
+    """One model's settings. `effort`: Claude effort or OpenAI reasoning effort; `thinking_level`: Gemini 3."""
 
     usd_per_mtok: tuple[float, float]  # input, output
     cache_usd_per_mtok: tuple[float, float] | None = None  # cache write, cache read
     output_tokens: int = Field(gt=0)  # expected per call, for the estimate
     max_output_tokens: int = Field(gt=0)
     effort: str | None = None
-    thinking_budget: int | None = None
+    thinking_level: str | None = None
 
 
 class Run(_Frozen):
