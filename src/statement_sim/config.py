@@ -34,11 +34,9 @@ class Arm(_Frozen):
 
 class Question(_Frozen):
     key: str
-    kind: Literal["text", "choice", "scale"]
+    kind: Literal["text", "choice"]
     text: str
-    options: tuple[str, ...] = ()
-    min: int = 0
-    max: int = 0
+    options: tuple[str, ...] = ()  # a choice item's score is its position here
     max_length: int = 500
 
 
@@ -85,6 +83,13 @@ class Run(_Frozen):
     models: tuple[str, ...]
 
 
+class Index(_Frozen):
+    """The weighted mean of choice items' scores, each over its top score, x 100 (`analysis.scores`)."""
+
+    key: str
+    weights: dict[str, float]
+
+
 class Analysis(_Frozen):
     primary: str
     trust: str
@@ -104,6 +109,7 @@ class Analysis(_Frozen):
     caricature_max: float
     indicative_below: int
     shuffles: int = Field(gt=0)
+    index: Index
 
 
 class Report(_Frozen):
@@ -139,7 +145,14 @@ class Config(_Frozen):
         main_arms = (a.control, a.denial, *a.noise_arms, *a.slope, *(x for pair in a.slopes_reported for x in pair))
         for name, arms in ((a.main, main_arms), (a.recall_run, a.recall)):
             problems += [f"analysis: arm {x!r} is not in {name!r}" for x in arms if x not in has.get(name, ())]
-        keys = {q.key for q in self.questions}
+        scored = {q.key for q in self.questions if q.kind == "choice"}
+        weights = a.index.weights.items()
+        problems += [
+            f"index: {i!r} is not a choice item with a weight > 0" for i, w in weights if i not in scored or w <= 0
+        ]
+        if a.index.key in {q.key for q in self.questions}:
+            problems.append(f"index: {a.index.key!r} is a question's key")
+        keys = scored | {a.index.key}
         problems += [f"analysis: unknown item {i!r}" for i in (a.primary, a.trust, *a.items) if i not in keys]
         checked = (a.subgroup, self.personas.party_check.attitude)
         problems += [f"unknown attitude {x!r}" for x in checked if x not in self.personas.attitudes]

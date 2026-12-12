@@ -1,4 +1,4 @@
-"""The v2 analysis as pure functions over one table of valid answers.
+"""The analysis as pure functions over one table of scored valid answers.
 
 Personas are the unit of resampling: a persona's repeated calls are not independent evidence,
 so every interval resamples persona ids with replacement (percentile bootstrap), after each
@@ -12,7 +12,9 @@ from itertools import combinations
 import numpy as np
 import pandas as pd
 
+from statement_sim.config import Index, Question
 from statement_sim.personas import Persona
+from statement_sim.prompt import Answer
 from statement_sim.run import Record
 
 
@@ -24,10 +26,26 @@ class Interval:
     n: int
 
 
-def table(records: Sequence[Record], personas: Sequence[Persona], items: Sequence[str]) -> pd.DataFrame:
-    """One row per valid answer, with the persona's attributes (attitudes, match levels, placebo)."""
+def scores(answer: Answer, questions: Sequence[Question], index: Index) -> dict[str, float]:
+    """Each choice item as its option's position in study.toml (0 = first listed), whatever order the
+    prompt showed, and the index: the weighted mean of its items' scores, each over its top score, x 100."""
+    options = {q.key: q.options for q in questions if q.kind == "choice"}
+    out = {k: float(o.index(answer[k])) for k, o in options.items()}
+    total = sum(w * out[k] / (len(options[k]) - 1) for k, w in index.weights.items())
+    return {**out, index.key: 100 * total / sum(index.weights.values())}
+
+
+def table(
+    records: Sequence[Record], personas: Sequence[Persona], questions: Sequence[Question], index: Index
+) -> pd.DataFrame:
+    """One row per valid answer, scored (`scores`), with the persona's attributes (attitudes, match levels, placebo)."""
     columns = ["run", "model", "arm", "persona_id", "call", "mode"]
-    rows = [[*(getattr(r, c) for c in columns), *(r.answer[i] for i in items)] for r in records if r.answer is not None]
+    items = [*(q.key for q in questions if q.kind == "choice"), index.key]
+    rows = [
+        {**{c: getattr(r, c) for c in columns}, **scores(r.answer, questions, index)}
+        for r in records
+        if r.answer is not None
+    ]
     attrs = pd.DataFrame([{"persona_id": p.persona_id, **p.attitudes, **p.household.levels} for p in personas])
     attrs = attrs.add_prefix("p_").rename(columns={"p_persona_id": "persona_id"})
     attrs["placebo"] = [p.placebo for p in personas]

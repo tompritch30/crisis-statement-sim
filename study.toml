@@ -5,11 +5,11 @@
 seed = 71904                 # persona draw (same as v1, so the same 100 households) and the donor tie-break
 bootstrap = 2000             # persona resamples per interval
 max_attempts = 2             # the first call plus one retry on a rejected reply
-results = "results"
+results = "results/v3"     # v1 and v2: frozen as files in results/v1/ and results/v2/
 personas = "data/personas_v2.jsonl"
 
 # --- What every persona reads ---------------------------------------------------------------
-# Same frame, instructions and items as v1 (free text first); only the persona block changes.
+# Same frame and instructions as v1 and v2. v3 changed the items: fully labelled 5-point choices.
 [frame]
 instructions = """
 <purpose>
@@ -75,7 +75,8 @@ max_length = 500
 key = "action"
 kind = "choice"
 text = "What will you do with your air fryer in the next 24 hours? Give exactly one of these options, word for word:"
-# Shown forward for even persona ids and reversed for odd ones, so each arm gets both orders.
+# Every choice item is scored by its position in `options` as listed here (0 for the first), whatever
+# order the prompt shows: forward for even persona ids, reversed for odd ones, so each arm gets both orders.
 options = [
   "Keep using it as normal",
   "Keep using it, but keep an eye on it",
@@ -85,25 +86,28 @@ options = [
 ]
 
 [[questions]]
-key = "check_or_contact"
-kind = "scale"
-text = "How likely are you to check whether your unit is affected, or to contact the company? 0 = I definitely won't, 100 = I definitely will."
-min = 0
-max = 100
+key = "check"
+kind = "choice"
+text = "Will you check whether your air fryer is one of the affected units in the next 24 hours? Give exactly one of these options, word for word:"
+options = ["Definitely not", "Probably not", "Might or might not", "Probably will", "Definitely will"]
+
+[[questions]]
+key = "contact"
+kind = "choice"
+text = "Will you contact the company about your air fryer in the next week (website, phone or email)? Give exactly one of these options, word for word:"
+options = ["Definitely not", "Probably not", "Might or might not", "Probably will", "Definitely will"]
 
 [[questions]]
 key = "trust"
-kind = "scale"
-text = "How much do you trust the company now? 0 = not at all, 10 = completely."
-min = 0
-max = 10
+kind = "choice"
+text = "How much do you trust this company to put your safety first? Give exactly one of these options, word for word:"
+options = ["Not at all", "A little", "Somewhat", "A lot", "Completely"]
 
 [[questions]]
 key = "buy_again"
-kind = "scale"
-text = "Would you buy from this brand again? 0 = definitely not, 10 = definitely."
-min = 0
-max = 10
+kind = "choice"
+text = "Would you buy from this brand again? Give exactly one of these options, word for word:"
+options = ["Definitely not", "Probably not", "Might or might not", "Probably would", "Definitely would"]
 
 [[questions]]
 key = "still_want"
@@ -259,9 +263,9 @@ models = ["openai:gpt-5-mini", "gemini:gemini-2.5-flash"]
 
 # --- Analysis (offline): docs/PREREG-v2.md rules 1-9 -------------------------------------------
 [analysis]
-primary = "check_or_contact"
-trust = "trust"                          # rule 5
-items = ["check_or_contact", "trust"]    # items with per-arm tables
+primary = "action_index"                 # [analysis.index] below
+trust = "trust"                          # rule 5, scored 0-4
+items = ["action_index", "check", "contact", "action", "trust", "buy_again"]    # items with per-arm tables
 main = "main"
 control = "C0"
 denial = "N"                             # rule 3: should be lowest
@@ -278,7 +282,13 @@ caricature_max = 0.6                     # rule 5
 indicative_below = 30                    # rule 8: groups smaller than this are indicative
 shuffles = 1000                          # shuffled-attributes control for rule 5
 
+# The primary outcome: the weighted mean of the item scores, each over its top score (4), x 100. Equal
+# weights, fixed before any v3 call (the robust default for a short index).
+[analysis.index]
+key = "action_index"
+weights = { check = 1, contact = 1, action = 1 }
+
 [report]
-title = "Results (v2)"
+title = "Results (v3)"
 preamble = "Every number below comes from a language model answering as survey personas, not from people. Rules: docs/PREREG-v2.md."
 chart = "by_statement_and_conbus.png"

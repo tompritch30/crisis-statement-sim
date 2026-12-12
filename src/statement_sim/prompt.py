@@ -1,8 +1,8 @@
 """One call's prompt (instructions, person block, user prompt, JSON schema) and the reply check.
 
 Every arm gets the same frame and questions; only the statement (and, for recall-held-constant
-arms, one sentence of facts) changes. Arm ids never reach the model. With the same person text,
-a prompt is byte for byte v1's (a test rebuilds v1's recorded prompt hashes).
+arms, one sentence of facts) changes. Arm ids never reach the model. The frame is v1's and v2's
+word for word; v3 changed only the questions (a test compares study.toml with tag v2).
 """
 
 import hashlib
@@ -48,8 +48,6 @@ def schema(questions: tuple[Question, ...], persona_id: int) -> dict[str, Any]:
     def prop(q: Question) -> dict[str, Any]:
         if q.kind == "choice":
             return {"type": "string", "enum": list(options(q, persona_id))}
-        if q.kind == "scale":
-            return {"maximum": q.max, "minimum": q.min, "type": "integer"}
         return {"maxLength": q.max_length, "minLength": 1, "type": "string"}
 
     return {
@@ -97,9 +95,7 @@ def check(parsed: object, questions: tuple[Question, ...]) -> Answer | None:
         return None
     for q in questions:
         v = parsed[q.key]
-        if q.kind == "scale":
-            ok = type(v) is int and q.min <= v <= q.max
-        elif q.kind == "choice":
+        if q.kind == "choice":
             ok = v in q.options
         else:
             ok = isinstance(v, str) and len(v.strip()) > 0 and len(v) <= q.max_length

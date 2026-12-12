@@ -18,7 +18,7 @@ v2 keeps the same 100 households, frame and questions, and replaces the assigned
 
 ## v2 result
 
-Rules fixed before the main run: [docs/PREREG-v2.md](docs/PREREG-v2.md). Full numbers: [results/RESULTS.md](results/RESULTS.md).
+Rules fixed before the main run: [docs/PREREG-v2.md](docs/PREREG-v2.md). Full numbers: [results/v2/RESULTS.md](results/v2/RESULTS.md).
 
 **Recommendation: lead with statement 4**, provided the company can stop sales today and has a remedy ready. On "check your unit or contact the company" (0-100) the personas scored statement 4 at 77.8, accountability 74.0, transparency 71.0, independent review 68.2, the holding statement 66.3 and the denial 61.9. Statement 4's lead over statement 1 (+3.7, 95% CI +3.0 to +4.5) is above the run-to-run noise (2.86).
 
@@ -55,13 +55,13 @@ Rules fixed before the main run: [docs/PREREG-v2.md](docs/PREREG-v2.md). Full nu
 - `study.toml`: the brief as data.
 - `src/statement_sim/`: `config.py` (loads `study.toml`), `personas.py`, `prompt.py`, `providers.py`, `run.py`, `analysis.py`, `report.py`, `leaks.py` (secret and private-path scan), `__main__.py` (`python -m statement_sim personas | estimate | run | report`).
 - `tests/`: real RECS and GSS rows as fixtures; fakes only at the model boundary.
-- `data/personas_v2.jsonl` and its meta file; `results/raw/` for v2 replies.
-- `results/v1/`: v1's results, raw replies and personas, frozen as files.
+- `data/personas_v2.jsonl` and its meta file (v3 uses the same personas); `results/v3/` for v3 replies and results.
+- `results/v1/`, `results/v2/`: earlier results and raw replies, frozen as files.
 - `docs/`: v1 plan and pre-registration, decisions (v1 and v2), agent log, engineering rules, research notes.
 
 ## Reproduce
 
-v1, byte for byte: `git checkout v1 && uv sync && make results`.
+v1, byte for byte: `git checkout v1 && uv sync && make results`. v2, byte for byte: `git checkout v2 && uv sync && make results` (it writes `results/`, which matches `results/v2/` here).
 
 v2:
 

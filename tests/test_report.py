@@ -37,7 +37,7 @@ def test_a_synthetic_study_reports_every_section(study: tuple[Config, list[Perso
     assert "Rule 8 (by subgroup): SAME IN EVERY GROUP" in rules[7]
     assert "Rule 9 (cross-model, reported only): HOLDS ACROSS MODEL FAMILIES" in rules[8]
     assert numbers["noise_threshold"] > 0
-    assert numbers["rule4.check_or_contact.S1-N.high"] < 0
+    assert numbers["rule4.action_index.S1-N.high"] < 0
     assert numbers["rule5.r2"] == pytest.approx(1.0)
     assert numbers["rule9.openai:gpt-5-mini.kendall_tau"] > 0.5  # S1, S2, S3 and C0 tie in the fake but for jitter
     assert "steps of 0.13" in md  # 6 arms: 15 pairs

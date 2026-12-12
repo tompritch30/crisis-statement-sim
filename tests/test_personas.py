@@ -111,5 +111,9 @@ def test_config_rejects_runs_beyond_the_personas_and_rules_on_arms_main_lacks(re
     data = real_cfg.model_dump(mode="json")
     data["runs"]["main"]["personas"] = 101
     data["analysis"]["slope"] = ["S1", "S9"]
-    with pytest.raises(ValueError, match=r"asks for 101 personas of 100(?s:.*)arm 'S9' is not in 'main'"):
+    data["analysis"]["index"]["weights"]["reaction"] = 1
+    with pytest.raises(
+        ValueError,
+        match=r"asks for 101 personas of 100(?s:.*)arm 'S9' is not in 'main'(?s:.*)'reaction' is not a choice",
+    ):
         Config.model_validate(data)

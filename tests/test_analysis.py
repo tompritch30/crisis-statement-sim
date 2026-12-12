@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 
 from statement_sim import analysis as an
+from statement_sim.config import Config
 
 RNG = np.random.default_rng(7)
 
@@ -12,6 +13,22 @@ RNG = np.random.default_rng(7)
 def frame(rows: Sequence[tuple[str, int, int, float]], **attrs: Mapping[int, object]) -> pd.DataFrame:
     df = pd.DataFrame(rows, columns=["arm", "persona_id", "call", "y"]).assign(model="m:x", run="main")
     return df.assign(**{name: df["persona_id"].map(by_persona) for name, by_persona in attrs.items()})
+
+
+def test_items_score_by_option_position_and_the_index_is_their_weighted_share_of_the_top(real_cfg: Config) -> None:
+    answer: dict[str, int | str] = {"reaction": "Ugh.", "action": "Get rid of it", "check": "Probably will"}
+    answer |= {"contact": "Definitely not", "trust": "A little", "buy_again": "Definitely would", "still_want": "?"}
+    out = an.scores(answer, real_cfg.questions, real_cfg.analysis.index)
+    assert out == {
+        "action": 4,
+        "check": 3,
+        "contact": 0,
+        "trust": 1,
+        "buy_again": 4,
+        "action_index": pytest.approx(175 / 3),
+    }
+    tilted = real_cfg.analysis.index.model_copy(update={"weights": {"check": 2, "contact": 1, "action": 1}})
+    assert an.scores(answer, real_cfg.questions, tilted)["action_index"] == pytest.approx(100 * (1.5 + 0 + 1) / 4)
 
 
 def test_paired_effects_and_arm_means_average_calls_within_persona_first() -> None:

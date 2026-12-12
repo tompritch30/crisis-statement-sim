@@ -55,9 +55,7 @@ def _flat(prefix: str, value: object, out: dict[str, Any]) -> None:
 def build(cfg: Config, records: dict[str, list[Record]], personas: list[Persona]) -> tuple[str, dict[str, Any], Figure]:
     a, n_boot, small = cfg.analysis, cfg.study.bootstrap, cfg.analysis.indicative_below
     by = f"p_{a.subgroup}"  # persona attributes carry a p_ prefix in the answer table
-    df = an.table(
-        [r for rs in records.values() for r in rs], personas, [q.key for q in cfg.questions if q.kind == "scale"]
-    )
+    df = an.table([r for rs in records.values() for r in rs], personas, cfg.questions, a.index)
     model = cfg.runs[a.main].models[0]  # the study model; other models enter only rule 9
     runs = {name: df[df["run"] == name] for name in cfg.runs}
     main = runs[a.main][runs[a.main]["model"] == model]
@@ -141,7 +139,7 @@ def build(cfg: Config, records: dict[str, list[Record]], personas: list[Persona]
         ok = s["shuffled_p95"] < s["r2"] < a.caricature_max
         rules[5] = (
             f"{_VERDICT[ok]}. R² of {a.trust} on persona fields = {s['r2']:.3f} (needs < {a.caricature_max} and > "
-            f"shuffled 95th pct {s['shuffled_p95']:.3f}; v1: 0.90-0.97)"
+            f"shuffled 95th pct {s['shuffled_p95']:.3f}; v2: 0.887 on a 0-10 item)"
         )
         intro = (
             f"{a.trust} per persona and arm (calls averaged, centred on the arm mean) on the attitude and match "
@@ -251,6 +249,7 @@ def write(cfg: Config, personas: list[Persona]) -> list[str]:
     hits = [h for p in sorted(raw.glob("*.jsonl")) for h in find(p.name, p.read_text("utf-8"), {**SECRETS, **PRIVATE})]
     hits += find("RESULTS.md", markdown, {**SECRETS, **PRIVATE}) + find("results.json", text, {**SECRETS, **PRIVATE})
     if not hits:
+        cfg.study.results.mkdir(parents=True, exist_ok=True)
         (cfg.study.results / "RESULTS.md").write_text(markdown + "\n", encoding="utf-8")
         (cfg.study.results / "results.json").write_text(text + "\n", encoding="utf-8")
         fig.savefig(cfg.study.results / cfg.report.chart, dpi=150, metadata={"Software": None})

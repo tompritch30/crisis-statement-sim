@@ -5,28 +5,29 @@ from collections.abc import Callable
 from types import SimpleNamespace
 from typing import Any
 
+from statement_sim import config
 from statement_sim.providers import Reply
+from tests.conftest import ROOT
 
-_CONBUS = {"a great deal of": 6, "only some": 4, "hardly any": 2}
+_CONBUS = {"a great deal of": 2, "only some": 1, "hardly any": 0}
+_OPTIONS = {q.key: q.options for q in config.load(ROOT / "study.toml").questions if q.kind == "choice"}
 
 
 def persona_answer(system: str, user: str, schema: dict[str, Any]) -> dict[str, Any]:
-    """A deterministic answer that depends on the persona's CONBUS line and on the statement."""
-    trust = next((t for words, t in _CONBUS.items() if f"companies are concerned, I have {words}" in system), 4)
-    check = 60 + 10 * ("recalling" in user) - (5 + 2 * trust) * ("very small number" in user) + 3 * trust
-    return {
-        "reaction": "Not great.",
-        "action": schema["properties"]["action"]["enum"][0],
-        "check_or_contact": min(check, 100),
-        "trust": trust + ("recalling" in user),
-        "buy_again": trust,
-        "still_want": "Whether mine is affected.",
-    }
+    """A deterministic answer that depends on the persona's CONBUS line and on the statement. Each choice
+    is picked by its position in study.toml's options, whatever order the prompt showed them in."""
+    conbus = next((t for words, t in _CONBUS.items() if f"companies are concerned, I have {words}" in system), 1)
+    recalling, denial = "recalling" in user, "very small number" in user
+    check = min(1 + conbus + 2 * recalling, 4) - denial * (1 + conbus)
+    levels = {"action": check, "check": check, "contact": max(check - 1, 0), "trust": conbus + recalling}
+    levels["buy_again"] = conbus
+    answer = {"reaction": "Not great.", **{k: _OPTIONS[k][v] for k, v in levels.items()}}
+    return {**answer, "still_want": "Whether mine is affected."}
 
 
 class FakeProvider:
     """Answers through `answer(system, user, schema)` (a dict is sent as JSON, a str as is).
-    `jitter` adds 0, 1, 2, ... (mod 3) to check_or_contact on successive calls, for noise."""
+    `jitter` moves check down one option on every other call, for noise."""
 
     version = "fake 1"
 
@@ -45,7 +46,8 @@ class FakeProvider:
         self.calls.append((system, user, schema))
         answer = self.answer(system, user, schema)
         if self.jitter and isinstance(answer, dict):
-            answer = {**answer, "check_or_contact": answer["check_or_contact"] - len(self.calls) % 3}
+            options = _OPTIONS["check"]
+            answer = {**answer, "check": options[max(options.index(answer["check"]) - len(self.calls) % 2, 0)]}
         text = answer if isinstance(answer, str) else json.dumps(answer)
         served = self.served or self.id.split(":")[1]
         tokens = (len(system) // 4, 20)
