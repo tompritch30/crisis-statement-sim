@@ -39,7 +39,19 @@ The main measure is an action index from three answers: will you check whether y
 | Holding | 57.9 |
 | Denial | 55.0 |
 
-- **Same top statement on every model.** Recall came first on all of them, and the orders agree closely (Kendall tau 0.60 to 1.00 against Sonnet).
+- **Same top statement on every model, but very different strengths.** Action index by model (100 personas, one call each):
+
+  | Model | Recall | Accountability | Transparency | Independent review | Holding | Denial |
+  |---|---|---|---|---|---|---|
+  | Claude Sonnet 5.5 (CLI) | 61.3 | 59.2 | 58.2 | 58.3 | 58.2 | 54.8 |
+  | Claude Sonnet 5.5 (API) | 66.8 | 65.4 | 61.2 | 60.7 | 60.8 | 56.9 |
+  | Claude Haiku 5.5 | 48.8 | 43.3 | 39.5 | 40.3 | 38.5 | 34.2 |
+  | GPT-6 Luna | 66.4 | 65.3 | 59.9 | 63.2 | 59.9 | 61.8 |
+  | GPT-6.1 Terra | 80.2 | 61.8 | 58.2 | 58.2 | 54.9 | 54.0 |
+  | Gemini 3.8 Flash | 84.2 | 80.0 | 68.7 | 65.8 | 58.9 | 56.6 |
+  | Gemini 3.5 Flash-Lite | 68.8 | 53.9 | 50.2 | 49.1 | 50.3 | 47.4 |
+
+  Recall is first on all seven. How far ahead it is depends on the model: about 2 points over accountability on Claude, 15 to 18 on GPT-6.1 Terra and Gemini Flash-Lite. Levels differ too, from Haiku's cautious 34 to 49 to Gemini Flash's 57 to 84, so the absolute numbers say more about the model than about owners. Sonnet through the CLI was the most uniform of all (spread between personas 2.6 on the holding statement, against 4 to 12 elsewhere).
 - **On Sonnet alone the gap is small.** Recall leads accountability by 2.2 points, inside the noise of 3.0, so on this measure alone the two are too close to call. The recall test in v2 and the agreement across models are what carry the recommendation.
 - **Labelled answers made the model pick a safe default.** "Probably will" for checking (97% of answers), "Might or might not" for contacting (95%) and "Stop using it until I hear more" (90%). The statements differ only in the few answers that leave the default. That cured the round-number bunching but squeezed the gaps, which is a known way LLM survey answers go wrong (too little variety).
 - **The caricature is still there.** Persona fields explain 83% of the trust answers, against about 19% in people. So trust the ranking, not the spread of opinion.
