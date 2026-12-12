@@ -319,6 +319,7 @@ def render(persona: Persona, mode: Mode, p: Personas) -> str:
     facts = demographics(persona.household, p.demographics)
     if mode == "demographics":
         return facts
-    attitudes = " ".join(p.attitudes[a][persona.attitudes[a]] for a in p.attitudes)
+    lines = p.backstory if mode == "backstory" else p.attitudes
+    attitudes = " ".join(lines[a][persona.attitudes[a]] for a in p.attitudes)
     text = p.full.format(demographics=facts, attitudes=attitudes)
     return f"{text} {p.placebo}" if mode == "placebo" and persona.placebo else text

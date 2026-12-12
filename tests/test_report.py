@@ -39,6 +39,10 @@ def test_a_synthetic_study_reports_every_section(study: tuple[Config, list[Perso
     assert numbers["noise_threshold"] > 0
     assert numbers["rule4.action_index.S1-N.high"] < 0
     assert numbers["rule5.r2"] == pytest.approx(1.0)
+    # Backstory: trust varies by CONBUS on one of the four arms only, so persona fields explain a quarter.
+    assert numbers["rule10.full.r2"] == pytest.approx(1.0)
+    assert numbers["rule10.backstory.r2"] == pytest.approx(0.25)
+    assert "- Rule 10 (backstory less caricature): " in md
     assert numbers["rule9.openai:gpt-5-mini.kendall_tau"] > 0.5  # S1, S2, S3 and C0 tie in the fake but for jitter
     assert "steps of 0.13" in md  # 6 arms: 15 pairs
     first = (cfg.study.results / "RESULTS.md").read_bytes()

@@ -10,16 +10,21 @@ from statement_sim.providers import Reply
 from tests.conftest import ROOT
 
 _CONBUS = {"a great deal of": 2, "only some": 1, "hardly any": 0}
+_STORY = {"usually sorted it out": 2, "sometimes the company sorted": 1, "mostly let down": 0}  # backstory mode
 _OPTIONS = {q.key: q.options for q in config.load(ROOT / "study.toml").questions if q.kind == "choice"}
 
 
 def persona_answer(system: str, user: str, schema: dict[str, Any]) -> dict[str, Any]:
     """A deterministic answer that depends on the persona's CONBUS line and on the statement. Each choice
-    is picked by its position in study.toml's options, whatever order the prompt showed them in."""
+    is picked by its position in study.toml's options, whatever order the prompt showed them in. With a
+    backstory, trust follows CONBUS only for the recall statement, so it is less fixed by the persona."""
+    story = next((t for words, t in _STORY.items() if words in system), None)
     conbus = next((t for words, t in _CONBUS.items() if f"companies are concerned, I have {words}" in system), 1)
+    conbus = conbus if story is None else story
     recalling, denial = "recalling" in user, "very small number" in user
     check = min(1 + conbus + 2 * recalling, 4) - denial * (1 + conbus)
-    levels = {"action": check, "check": check, "contact": max(check - 1, 0), "trust": conbus + recalling}
+    trust = conbus + recalling if story is None else conbus if recalling else 1
+    levels = {"action": check, "check": check, "contact": max(check - 1, 0), "trust": trust}
     levels["buy_again"] = conbus
     answer = {"reaction": "Not great.", **{k: _OPTIONS[k][v] for k, v in levels.items()}}
     return {**answer, "still_want": "Whether mine is affected."}

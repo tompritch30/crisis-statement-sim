@@ -24,7 +24,8 @@ from statement_sim.personas import Persona
 from statement_sim.run import Record, cells, load
 
 _FIRST = ("recommendation", "recall held constant", "denial lowest", "persona effects kept", "less caricature")
-RULES = dict(enumerate((*_FIRST, "personas add spread", "placebo", "by subgroup", "cross-model, reported only"), 1))
+_LATER = ("personas add spread", "placebo", "by subgroup", "cross-model, reported only", "backstory less caricature")
+RULES = dict(enumerate((*_FIRST, *_LATER), 1))
 _VERDICT = {True: "PASS", False: "FAIL"}
 
 
@@ -55,6 +56,8 @@ def _flat(prefix: str, value: object, out: dict[str, Any]) -> None:
 def build(cfg: Config, records: dict[str, list[Record]], personas: list[Persona]) -> tuple[str, dict[str, Any], Figure]:
     a, n_boot, small = cfg.analysis, cfg.study.bootstrap, cfg.analysis.indicative_below
     by = f"p_{a.subgroup}"  # persona attributes carry a p_ prefix in the answer table
+    match = [f"p_{x}" for x in cfg.personas.match_on]
+    fields = [*(f"p_{x}" for x in cfg.personas.attitudes), *match]
     df = an.table([r for rs in records.values() for r in rs], personas, cfg.questions, a.index)
     model = cfg.runs[a.main].models[0]  # the study model; other models enter only rule 9
     runs = {name: df[df["run"] == name] for name in cfg.runs}
@@ -133,9 +136,7 @@ def build(cfg: Config, records: dict[str, list[Record]], personas: list[Persona]
     section("Persona effects: rule 4", [a.main], slope_body)
 
     def variance_body(r: np.random.Generator) -> list[str]:
-        attitudes, match = list(cfg.personas.attitudes), list(cfg.personas.match_on)
-        fields = [f"p_{x}" for x in (*attitudes, *match)]
-        numbers["rule5"] = s = an.variance_share(main, a.trust, fields, [f"p_{x}" for x in match], r, a.shuffles)
+        numbers["rule5"] = s = an.variance_share(main, a.trust, fields, match, r, a.shuffles)
         ok = s["shuffled_p95"] < s["r2"] < a.caricature_max
         rules[5] = (
             f"{_VERDICT[ok]}. R² of {a.trust} on persona fields = {s['r2']:.3f} (needs < {a.caricature_max} and > "
@@ -149,6 +150,29 @@ def build(cfg: Config, records: dict[str, list[Record]], personas: list[Persona]
         return _table(["measure", "value"], [[k, v] for k, v in s.items()], intro)
 
     section("How much persona fields explain: rule 5", [a.main], variance_body)
+
+    def backstory_body(r: np.random.Generator) -> list[str]:
+        story = runs[a.backstory]
+        full = main[(main["call"] == 0) & main["arm"].isin(set(story["arm"]))]
+        numbers["rule10"] = s = {
+            mode: an.variance_share(d, a.trust, fields, match, r, a.shuffles)
+            for mode, d in (("full", full), ("backstory", story))
+        }
+        f, b = s["full"]["r2"], s["backstory"]["r2"]
+        ok = b < f and abs(b - a.human_r2) < abs(f - a.human_r2) and b > s["backstory"]["shuffled_p95"]
+        rules[10] = (
+            f"{_VERDICT[ok]}. R² of {a.trust} on persona fields: backstory {b:.3f}, full {f:.3f} (same arms, call 0); "
+            f"needs lower than full, nearer {a.human_r2} and > shuffled 95th pct {s['backstory']['shuffled_p95']:.3f}"
+        )
+        intro = (
+            f"As rule 5, on the {a.backstory} run's arms and call 0 of {a.main} (full persona text), so the two "
+            f"compare like for like. Human reference: about {a.human_r2}."
+        )
+        return _table(
+            ["measure", "full", "backstory"], [[k, v, s["backstory"][k]] for k, v in s["full"].items()], intro
+        )
+
+    section("Backstory persona text: rule 10", [a.backstory, a.main], backstory_body)
 
     def modes_body(_: np.random.Generator) -> list[str]:
         mode_df = {m: main if name == a.main else runs[name] for m, name in a.modes.items()}

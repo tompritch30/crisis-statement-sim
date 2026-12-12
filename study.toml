@@ -127,7 +127,8 @@ match_on = ["age_band", "income_band", "region", "household_size", "education", 
 none = "I'm a US adult who owns this air fryer."
 # Persona mode "placebo": this line ends the full text for a seeded half of the personas.
 placebo = "My favorite color is green."
-# {age} ... {ethnicity} are survey facts phrased by personas.py; {attitudes} are the lines below.
+# {age} ... {ethnicity} are survey facts phrased by personas.py; {attitudes} are the lines below
+# (in mode "backstory", their experience lines).
 demographics = "{age} I live in {housing} in {area} in the {region} of the US. {tenure} {people} My household's income last year was {income}. The most education I've completed is {education}. On surveys I give my race as {race}, and I'm {ethnicity}."
 full = "{demographics} {attitudes}"
 
@@ -138,15 +139,32 @@ full = "{demographics} {attitudes}"
 2 = "As far as the people running major companies are concerned, I have only some confidence in them."
 3 = "As far as the people running major companies are concerned, I have hardly any confidence at all in them."
 
+# Persona mode "backstory": each answer code as a plain first-person past experience instead (as in
+# Anthology backstories, Moon et al., EMNLP 2024), written once by hand: no survey wording, no party.
+[personas.backstory.conbus]
+1 = "When something I bought from a big brand went wrong, the company usually sorted it out for me."
+2 = "When something I bought from a big brand went wrong, sometimes the company sorted it out and sometimes I got the runaround."
+3 = "When something I bought from a big brand went wrong, I was mostly let down or given the runaround."
+
 [personas.attitudes.conpress]
 1 = "As far as the people running the press are concerned, I have a great deal of confidence in them."
 2 = "As far as the people running the press are concerned, I have only some confidence in them."
 3 = "As far as the people running the press are concerned, I have hardly any confidence at all in them."
 
+[personas.backstory.conpress]
+1 = "The news stories I've followed closely have usually turned out to be accurate."
+2 = "Some news stories I've followed turned out to be accurate, and others turned out to be blown up or only half the story."
+3 = "Most news stories I've followed closely turned out to be blown up or only half the story."
+
 [personas.attitudes.trust]
 1 = "Generally speaking, I'd say most people can be trusted."
 2 = "Generally speaking, I'd say you can't be too careful in dealing with people."
 3 = "Asked whether most people can be trusted or you can't be too careful, I'd say it depends."
+
+[personas.backstory.trust]
+1 = "Most people I've dealt with, neighbors and strangers alike, have been straight with me."
+2 = "I've been taken advantage of often enough that I'm careful with people I don't know."
+3 = "Some people I've dealt with have been straight with me and some haven't; it depends on the person."
 
 [personas.attitudes.bizmoney]
 1 = "I strongly agree that business leaders make money at the expense of ordinary people."
@@ -154,6 +172,13 @@ full = "{demographics} {attitudes}"
 3 = "I neither agree nor disagree that business leaders make money at the expense of ordinary people."
 4 = "I disagree that business leaders make money at the expense of ordinary people."
 5 = "I strongly disagree that business leaders make money at the expense of ordinary people."
+
+[personas.backstory.bizmoney]
+1 = "Again and again I've seen companies I buy from raise prices and cut corners while the people at the top did very well."
+2 = "More than once I've seen companies I buy from raise prices or cut corners while the people at the top did well."
+3 = "Some companies I buy from have treated their customers fairly and some have cut corners to make more money."
+4 = "Most companies I buy from have made their money by selling things worth the price."
+5 = "The companies I buy from have made their money by selling good things at a fair price, not at their customers' expense."
 
 # Reported in the persona meta: share with this answer by the donor's party (Gallup direction check).
 [personas.party_check]
@@ -202,7 +227,8 @@ max_output_tokens = 8192
 thinking_budget = 0
 
 # --- Runs -------------------------------------------------------------------------------------
-# personas = ids 0..n-1; calls = calls per persona and arm; mode = full | demographics | none | placebo.
+# personas = ids 0..n-1; calls = calls per persona and arm; mode = full | demographics | none | placebo |
+# backstory.
 # In mode "none" the ids only number the calls (and alternate the option order).
 [runs.pilot-full]
 arms = ["C0", "S4", "N"]
@@ -253,6 +279,13 @@ calls = 1
 mode = "none"
 models = ["claude-cli:claude-sonnet-5-5"]
 
+[runs.backstory]
+arms = ["S1", "S4", "C0", "N"]
+personas = 100
+calls = 1
+mode = "backstory"
+models = ["claude-cli:claude-sonnet-5-5"]
+
 # Other model families on the main arms, one call each, compared with main's call 0.
 [runs.cross-model]
 arms = ["S1", "S2", "S3", "S4", "C0", "N"]
@@ -279,6 +312,8 @@ modes = { none = "none", demographics = "demographics", full = "main" }
 placebo = "placebo"
 cross_model = ["main", "cross-model"]
 caricature_max = 0.6                     # rule 5
+backstory = "backstory"                  # rule 10
+human_r2 = 0.19                          # rule 10: persona attributes' R² in human data (DECISIONS v2-19)
 indicative_below = 30                    # rule 8: groups smaller than this are indicative
 shuffles = 1000                          # shuffled-attributes control for rule 5
 
