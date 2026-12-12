@@ -1,6 +1,6 @@
 """`results/RESULTS.md`, `results/results.json` and one chart, from the raw replies, offline.
 
-The report applies docs/PREREG-v2.md rules 1-9 and opens with one line per rule. Each section
+The report applies docs/PREREG-v3.md rules 1-10 and opens with one line per rule. Each section
 draws its bootstrap from its own seed (study seed + section title), so adding or reordering
 sections changes no other section's numbers. Sections whose runs have no answers say "not run
 yet". Before writing, every raw file and output is checked for secrets and private paths

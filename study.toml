@@ -327,7 +327,7 @@ calls = 1
 mode = "full"
 models = ["openai:gpt-6-luna", "openai:gpt-6.1-terra", "gemini:gemini-3.8-flash", "gemini:gemini-3.5-flash-lite"]
 
-# --- Analysis (offline): docs/PREREG-v2.md rules 1-9 -------------------------------------------
+# --- Analysis (offline): docs/PREREG-v3.md rules 1-10 ------------------------------------------
 [analysis]
 primary = "action_index"                 # [analysis.index] below
 trust = "trust"                          # rule 5, scored 0-4
@@ -358,5 +358,5 @@ weights = { check = 1, contact = 1, action = 1 }
 
 [report]
 title = "Results (v3)"
-preamble = "Every number below comes from a language model answering as survey personas, not from people. Rules: docs/PREREG-v2.md."
+preamble = "Every number below comes from a language model answering as survey personas, not from people. Rules: docs/PREREG-v3.md."
 chart = "by_statement_and_conbus.png"

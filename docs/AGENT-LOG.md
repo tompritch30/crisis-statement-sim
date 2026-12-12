@@ -194,3 +194,19 @@ Newest at the bottom. One dated entry per working session: who, what, decisions,
 - Secret scan: GitHub, AWS and Bearer patterns. `personas` checks the pinned SHA256s before parsing.
 
 **Evidence**: gates green (ruff, ruff format, mypy strict, pytest 80 passed, lefthook). Python in the tree: 2,498 lines. `make estimate`: 3,420 calls, about $12.54. Donor pool 571; 84 distinct donors; 41 attitude profiles.
+
+## 2026-12-12: v3 build (labelled items, action index, backstory mode, more models)
+
+**Who**: Claude Code subagent, Opus 5.5 (high effort), briefed by the main session. No model calls.
+
+**Built**
+- v2 frozen: tag `v2` (local), outputs and raw replies moved to `results/v2/`; v3 writes to `results/v3/`.
+- Items: four fully labelled 5-point choices replace the numeric scales (the `scale` kind left the code); `analysis.scores` turns each choice into its position in `study.toml` and computes the action index from `[analysis.index]` weights. Config checks the index names choice items with positive weights.
+- Persona mode `backstory`: the donor's codes as first-person experience lines from `study.toml`; config checks every attitude code has one.
+- Report: rule 10 (backstory vs full on main's call 0, same arms, shuffled control); rule 9 over every model that answered, with the Anthropic API Sonnet as a separate "CLI vs API, same model" line.
+- Models and runs: Claude Haiku and Opus through the CLI, Haiku and Sonnet through the API, two OpenAI and two Gemini models; Gemini 3 `thinking_level`; cached input tokens recorded and priced; `make estimate` per model.
+- Tests first for scoring, the index, the backstory text and the new report lines; the fake provider answers by option position.
+
+**Prior art**: fully labelled scales (Krosnick and Presser 2010) and unit weights for an index (Dawes 1979) adopted as method; Anthology backstories (Moon et al. 2024) adopted as a rendering, with hand-written lines instead of model-written ones.
+
+**Evidence**: `git checkout v2 && make results` output `cmp`-identical to `results/v2/`; gates green (ruff, ruff format, mypy strict, pytest 82 passed); CI green after each push.
