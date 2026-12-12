@@ -252,7 +252,7 @@ models = ["claude-cli:claude-sonnet-5-5"]
 # Other model families on the main arms, one call each, compared with main's call 0.
 [runs.cross-model]
 arms = ["S1", "S2", "S3", "S4", "C0", "N"]
-personas = 100
+personas = 30                 # smoke run within a ~$5 budget (DECISIONS v2-20); 100 for the full check
 calls = 1
 mode = "full"
 models = ["openai:gpt-5-mini", "gemini:gemini-2.5-flash"]
