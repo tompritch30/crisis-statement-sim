@@ -314,6 +314,7 @@ cross_model = ["main", "cross-claude", "cross-anthropic", "cross-api"]
 caricature_max = 0.6                     # rule 5
 indicative_below = 30                    # rule 8: groups smaller than this are indicative
 shuffles = 1000                          # shuffled-attributes control for rule 5
+earlier = "results/v2/results.json"     # a rule whose runs v3 skipped quotes v2 (PREREG-v3 amendment)
 
 # The primary outcome: the weighted mean of the item scores, each over its top score (4), x 100. Equal
 # weights, fixed before any v3 call (the robust default for a short index).

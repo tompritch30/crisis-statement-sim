@@ -35,6 +35,15 @@ def _fmt(x: object) -> str:
     return f"{x:.3f}" if isinstance(x, float) else str(x)
 
 
+def _earlier(cfg: Config) -> dict[int, str]:
+    """Rule lines for runs this version skipped, quoting the frozen result of the version before."""
+    path = cfg.analysis.earlier
+    if path is None:
+        return {}
+    old, now, then = json.loads(path.read_text("utf-8")), cfg.study.results.name, path.parent.name
+    return {k: f"not run in {now}; {then}: {old[f'rules.{k}']}" for k in RULES if f"rules.{k}" in old}
+
+
 def _table(head: list[str], rows: Sequence[Sequence[object]], intro: str = "") -> list[str]:
     """A markdown table, after `intro` if given."""
     lines = [f"| {' | '.join(head)} |", f"|{'---|' * len(head)}", *(f"| {' | '.join(map(_fmt, r))} |" for r in rows)]
@@ -227,7 +236,8 @@ def build(cfg: Config, records: dict[str, list[Record]], personas: list[Persona]
 
     section("Across model families: rule 9", [a.main], cross_body)
 
-    head = [f"Rule {k} ({name}): {rules.get(k, 'not run yet')}" for k, name in RULES.items()]
+    before = _earlier(cfg)
+    head = [f"Rule {k} ({name}): {rules.get(k) or before.get(k, 'not run yet')}" for k, name in RULES.items()]
     if not rules.get(3, "PASS").startswith("PASS"):
         head.insert(0, head.pop(2))  # PREREG rule 3: a failed sanity check is said first
     numbers["rules"] = {str(k): v for k, v in rules.items()}

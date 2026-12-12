@@ -61,6 +61,21 @@ def test_missing_runs_are_marked_not_run(study: tuple[Config, list[Persona]], tm
     assert "- Rule 7 (placebo): not run yet" in md
 
 
+def test_a_skipped_rule_quotes_the_earlier_version(study: tuple[Config, list[Persona]], tmp_path: Path) -> None:
+    cfg, personas = study
+    earlier = tmp_path / "v2" / "results.json"
+    earlier.parent.mkdir()
+    earlier.write_text(json.dumps({"rules.7": "PASS. Placebo line effect = +0.57", "rules.6": "PASS. full SD 5.82"}))
+    study_v3 = cfg.study.model_copy(update={"results": tmp_path / "v3"})
+    cfg = cfg.model_copy(update={"study": study_v3, "analysis": cfg.analysis.model_copy(update={"earlier": earlier})})
+    _run_all(cfg, personas, tmp_path / "c", skip=("placebo", "cross-claude", "cross-anthropic", "cross-api"))
+    assert report.write(cfg, personas) == []
+    md = (cfg.study.results / "RESULTS.md").read_text()
+    assert "- Rule 7 (placebo): not run in v3; v2: PASS. Placebo line effect = +0.57" in md
+    assert "- Rule 6 (personas add spread): PASS." in md  # run in v3, so v2's line is not used
+    assert "- Rule 9 (cross-model, reported only): not run yet" in md  # v2 has no rule 9
+
+
 def test_report_refuses_to_write_when_a_raw_file_leaks(study: tuple[Config, list[Persona]], tmp_path: Path) -> None:
     cfg, personas = study
     leaky = FakeProvider(answer=lambda s, u, sc: {**persona_answer(s, u, sc), "reaction": "see /home/someone/notes"})

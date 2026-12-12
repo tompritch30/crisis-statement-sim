@@ -3,12 +3,12 @@
 Every number below comes from a language model answering as survey personas, not from people. Rules: docs/PREREG-v3.md.
 
 - Rule 1 (recommendation): TOO CLOSE TO CALL (S4, S1): rests on rule 2. S4 - S1 = +2.17 [+1.25, +3.13] (n=100), noise threshold 3.02
-- Rule 2 (recall held constant): not run yet
+- Rule 2 (recall held constant): not run in v3; v2: WITHIN NOISE: the recall, not the wording, drives the lead. S4-recall - S1-recall = -0.16 [-0.83, +0.50] (n=100), noise 2.86
 - Rule 3 (denial lowest): PASS. Lowest on action_index: N (expected N)
 - Rule 4 (persona effects kept): PASS. Slope of S1 - N on conbus: -4.87 [-6.53, -3.09] (n=100), predicted < 0
 - Rule 5 (less caricature): FAIL. R² of trust on persona fields = 0.831 (needs < 0.6 and > shuffled 95th pct 0.366; v2: 0.887 on a 0-10 item)
-- Rule 6 (personas add spread): not run yet
-- Rule 7 (placebo): not run yet
+- Rule 6 (personas add spread): not run in v3; v2: PASS. full SD 5.82, demographics SD 5.17, none SD 3.66
+- Rule 7 (placebo): not run in v3; v2: PASS. Placebo line effect (diff in diff) = +0.57 [-0.67, +1.78] (n=100), noise 2.86
 - Rule 8 (by subgroup): DIFFERS: conbus=1 tops S1 (n=17, indicative)
 - Rule 9 (cross-model, reported only): HOLDS ACROSS MODELS. anthropic:claude-haiku-5-5: tau +1.00, top S4; gemini:gemini-3.5-flash-lite: tau +0.60, top S4; gemini:gemini-3.8-flash: tau +0.87, top S4; openai:gpt-6-luna: tau +0.69, top S4; openai:gpt-6.1-terra: tau +0.87, top S4; CLI vs API, same model: anthropic:claude-sonnet-5-5 - claude-cli:claude-sonnet-5-5 = +3.58 [+2.72, +4.43] (n=100), tau +0.73, top S4
 

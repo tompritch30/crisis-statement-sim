@@ -20,7 +20,10 @@ def small(cfg: Config, tmp: Path, size: int) -> Config:
     """The real study.toml, shrunk: `size` personas, fewer resamples, outputs under `tmp`."""
     runs = {k: r.model_copy(update={"personas": min(r.personas, size)}) for k, r in cfg.runs.items()}
     paths = {"results": tmp / "results", "personas": tmp / "personas.jsonl", "bootstrap": 200}
-    study, analysis = cfg.study.model_copy(update=paths), cfg.analysis.model_copy(update={"shuffles": 20})
+    study, analysis = (
+        cfg.study.model_copy(update=paths),
+        cfg.analysis.model_copy(update={"shuffles": 20, "earlier": None}),
+    )
     personas = cfg.personas.model_copy(update={"size": size})
     return cfg.model_copy(update={"study": study, "personas": personas, "runs": runs, "analysis": analysis})
 

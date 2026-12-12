@@ -110,6 +110,7 @@ class Analysis(_Frozen):
     indicative_below: int
     shuffles: int = Field(gt=0)
     index: Index
+    earlier: Path | None = None
 
 
 class Report(_Frozen):
