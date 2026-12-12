@@ -294,6 +294,55 @@ calls = 1
 mode = "full"
 models = ["openai:gpt-6-luna", "openai:gpt-6.1-terra", "gemini:gemini-3.8-flash", "gemini:gemini-3.5-flash-lite"]
 
+# Per-model noise and recall test, reported only (PREREG-v3 amendment, 12 Dec 2026). The five cheaper API
+# models; Sonnet through the API is not rerun. One run per provider, so the three can run at once, each
+# appending to its own file. first_call = 1: the second call on cells that cross-anthropic and cross-api
+# asked once, which gives each model its own noise threshold.
+[runs.cross-repeat-anthropic]
+arms = ["S1", "S2", "S3", "S4"]
+personas = 100
+calls = 1
+first_call = 1
+mode = "full"
+models = ["anthropic:claude-haiku-5-5"]
+
+[runs.cross-repeat-openai]
+arms = ["S1", "S2", "S3", "S4"]
+personas = 100
+calls = 1
+first_call = 1
+mode = "full"
+models = ["openai:gpt-6-luna", "openai:gpt-6.1-terra"]
+
+[runs.cross-repeat-gemini]
+arms = ["S1", "S2", "S3", "S4"]
+personas = 100
+calls = 1
+first_call = 1
+mode = "full"
+models = ["gemini:gemini-3.8-flash", "gemini:gemini-3.5-flash-lite"]
+
+[runs.cross-recall-anthropic]
+arms = ["S1-recall", "S4-recall"]
+personas = 100
+calls = 1
+mode = "full"
+models = ["anthropic:claude-haiku-5-5"]
+
+[runs.cross-recall-openai]
+arms = ["S1-recall", "S4-recall"]
+personas = 100
+calls = 1
+mode = "full"
+models = ["openai:gpt-6-luna", "openai:gpt-6.1-terra"]
+
+[runs.cross-recall-gemini]
+arms = ["S1-recall", "S4-recall"]
+personas = 100
+calls = 1
+mode = "full"
+models = ["gemini:gemini-3.8-flash", "gemini:gemini-3.5-flash-lite"]
+
 # --- Analysis (offline): docs/PREREG-v3.md rules 1-9 -------------------------------------------
 [analysis]
 primary = "action_index"                 # [analysis.index] below
@@ -315,6 +364,10 @@ caricature_max = 0.6                     # rule 5
 indicative_below = 30                    # rule 8: groups smaller than this are indicative
 shuffles = 1000                          # shuffled-attributes control for rule 5
 earlier = "results/v2/results.json"     # a rule whose runs v3 skipped quotes v2 (PREREG-v3 amendment)
+per_model = [                            # each model's own noise and recall test (reported only)
+  "cross-repeat-anthropic", "cross-repeat-openai", "cross-repeat-gemini",
+  "cross-recall-anthropic", "cross-recall-openai", "cross-recall-gemini",
+]
 
 # The primary outcome: the weighted mean of the item scores, each over its top score (4), x 100. Equal
 # weights, fixed before any v3 call (the robust default for a short index).

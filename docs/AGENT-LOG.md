@@ -220,3 +220,14 @@ Newest at the bottom. One dated entry per working session: who, what, decisions,
 **Spend**: API $5.67 from the records' `cost_usd` (Anthropic $3.52, Gemini $1.09, OpenAI $1.05). The CLI runs report their own cost and are not API spend.
 
 **Incident**: the Gemini calls in cross-api stalled, so the run was stopped and restarted. It resumed from the records already written, and `cross-api.jsonl` holds one record per cell (2,400 lines).
+
+## 2026-12-12: per-model noise and recall runs (build, no model calls)
+
+**Who**: Claude Code subagent, Opus 5.5 (high effort), briefed by the main session. No model calls.
+
+**Built**
+- PREREG-v3 amendment, committed first: each of the five cheaper API models gets its own noise threshold and recall test, reported only.
+- `first_call` on a run, so a run can ask call 1 of cells an earlier run asked once. Six runs split by provider (cross-repeat-* on S1-S4 at call 1, cross-recall-* on the two recall arms), so the three providers can run at once, each into its own file. Existing runs and their records are untouched.
+- Report: "Per model: noise and recall test", one row per model, with main as the reference row (v3 noise, v2 recall test).
+
+**Evidence**: gates green (ruff, ruff format, mypy strict, pytest 85 passed); `make results` adds only the new run rows and section. `make estimate` for the six runs: about $4.63 (Haiku about $0.18). The same five models' v3 records cost $2.32 per 600 calls, so the real spend should be nearer that.

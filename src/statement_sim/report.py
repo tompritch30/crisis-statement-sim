@@ -236,6 +236,56 @@ def build(cfg: Config, records: dict[str, list[Record]], personas: list[Persona]
 
     section("Across model families: rule 9", [a.main], cross_body)
 
+    def per_model_body(r: np.random.Generator) -> list[str]:
+        x, y = a.recall
+        pooled = pd.concat([runs[n] for n in dict.fromkeys((a.recall_run, *a.cross_model, *a.per_model))])
+        old = json.loads(a.earlier.read_text("utf-8")) if a.earlier else {}
+        then = a.earlier.parent.name if a.earlier else ""
+
+        def unless_no_noise(ok: bool, threshold: float) -> bool | None:
+            return None if np.isnan(threshold) else bool(ok)
+
+        def verdict(ok: bool | None) -> str:
+            return "n/a" if ok is None else "yes" if ok else "no"
+
+        rows = []
+        for m in dict.fromkeys((model, *(m for n in a.per_model for m in cfg.runs[n].models))):
+            d = pooled[pooled["model"] == m]
+            call0 = d[(d["call"] == 0) & d["arm"].isin(cfg.runs[a.main].arms)]
+            if call0.empty:
+                continue
+            (top, _), (second, _) = an.ranking(call0, a.primary)[:2]
+            lead = an.paired(call0, a.primary, top, second, r, n_boot)
+            own = an.noise(d[d["arm"].isin(a.noise_arms)], a.primary)
+            beyond = unless_no_noise(lead.mean > own, own)
+            entry: dict[str, object] = {"top": top, "second": second, "gap": lead, "noise": own}
+            entry["gap_beyond_noise"] = beyond
+            recall, shown, within = d[d["arm"].isin(a.recall)], "not run yet", "n/a"
+            if not recall.empty:
+                diff = an.paired(recall, a.primary, x, y, r, n_boot)
+                ok = unless_no_noise(abs(diff.mean) < own, own)
+                entry |= {"recall": diff, "recall_within_noise": ok}
+                shown, within = _fmt(diff), verdict(ok)
+            elif m == model and "rule2.difference.mean" in old:  # main's recall test ran only in the earlier version
+                diff = an.Interval(*(old[f"rule2.difference.{k}"] for k in ("mean", "low", "high", "n")))
+                earlier_noise = old["noise_threshold"]
+                ok = bool(abs(diff.mean) < earlier_noise)
+                entry |= {"recall": diff, "recall_within_noise": ok, "recall_from": then}
+                shown, within = f"{_fmt(diff)}, {then}", f"{verdict(ok)} ({then}, noise {earlier_noise:.2f})"
+            numbers[f"per_model.{m}"] = entry
+            own_text = "n/a" if np.isnan(own) else f"{own:.2f}"
+            rows.append([m, f"{top} > {second}", _fmt(lead), own_text, verdict(beyond), shown, within])
+        head = ["model", "top two", "gap, paired [95% CI]", "noise", "gap > noise", f"{x} - {y} [95% CI]"]
+        intro = (
+            "Reported only; never changes the recommendation (PREREG-v3 amendment, 12 Dec 2026). Gap: top minus "
+            f"second of the model's call-0 arm means on {a.primary}. Noise: the model's own SD of call 1 - call 0 "
+            f"over {', '.join(a.noise_arms)}, / sqrt 2. Recall: within noise if its absolute mean is below the "
+            "model's noise."
+        )
+        return _table([*head, "within noise"], rows, intro)
+
+    section("Per model: noise and recall test", [a.main], per_model_body)
+
     before = _earlier(cfg)
     head = [f"Rule {k} ({name}): {rules.get(k) or before.get(k, 'not run yet')}" for k, name in RULES.items()]
     if not rules.get(3, "PASS").startswith("PASS"):

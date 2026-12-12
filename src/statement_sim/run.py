@@ -99,7 +99,8 @@ def cells(cfg: Config, run: str, model: str) -> list[Cell]:
     """The run's cells for one model, in a fixed shuffle seeded by the run name (not arm by arm),
     so a run that stops and resumes later cannot line arms up with time of day."""
     spec = cfg.runs[run]
-    out = [Cell(model, *x) for x in product(spec.arms, range(spec.personas), range(spec.calls))]
+    calls = range(spec.first_call, spec.first_call + spec.calls)
+    out = [Cell(model, *x) for x in product(spec.arms, range(spec.personas), calls)]
     seed = int.from_bytes(hashlib.sha256(run.encode()).digest()[:8], "big")
     return [out[i] for i in np.random.default_rng(seed).permutation(len(out))]
 

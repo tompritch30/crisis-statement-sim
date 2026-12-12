@@ -24,6 +24,12 @@ Every number below comes from a language model answering as survey personas, not
 | cross-claude | 1200 | 0 | - | $0.00 |
 | cross-anthropic | 1200 | 1200 | - | $3.52 |
 | cross-api | 2400 | 2400 | - | $2.15 |
+| cross-repeat-anthropic | 400 | 0 | - | $0.00 |
+| cross-repeat-openai | 800 | 0 | - | $0.00 |
+| cross-repeat-gemini | 800 | 0 | - | $0.00 |
+| cross-recall-anthropic | 200 | 0 | - | $0.00 |
+| cross-recall-openai | 400 | 0 | - | $0.00 |
+| cross-recall-gemini | 400 | 0 | - | $0.00 |
 
 ## Main run (claude-cli:claude-sonnet-5-5): rules 1 and 3
 
@@ -155,4 +161,17 @@ Call-0 arm means against claude-cli:claude-sonnet-5-5. With 15 arm pairs tau mov
 | openai:gpt-6.1-terra | 0.867 | S4 | True |
 
 CLI vs API, same model (anthropic:claude-sonnet-5-5 minus claude-cli:claude-sonnet-5-5, per persona over the arms, call 0): +3.58 [+2.72, +4.43] (n=100); noise threshold 3.02.
+
+## Per model: noise and recall test
+
+Reported only; never changes the recommendation (PREREG-v3 amendment, 12 Dec 2026). Gap: top minus second of the model's call-0 arm means on action_index. Noise: the model's own SD of call 1 - call 0 over S1, S2, S3, S4, / sqrt 2. Recall: within noise if its absolute mean is below the model's noise.
+
+| model | top two | gap, paired [95% CI] | noise | gap > noise | S4-recall - S1-recall [95% CI] | within noise |
+|---|---|---|---|---|---|---|
+| claude-cli:claude-sonnet-5-5 | S4 > S1 | +2.08 [+0.92, +3.33] (n=100) | 3.02 | no | -0.16 [-0.83, +0.50] (n=100), v2 | yes (v2, noise 2.86) |
+| anthropic:claude-haiku-5-5 | S4 > S1 | +5.50 [+3.17, +7.83] (n=100) | n/a | n/a | not run yet | n/a |
+| openai:gpt-6-luna | S4 > S1 | +1.08 [-0.92, +3.00] (n=100) | n/a | n/a | not run yet | n/a |
+| openai:gpt-6.1-terra | S4 > S1 | +18.50 [+16.58, +20.33] (n=100) | n/a | n/a | not run yet | n/a |
+| gemini:gemini-3.8-flash | S4 > S1 | +4.17 [+2.42, +6.08] (n=100) | n/a | n/a | not run yet | n/a |
+| gemini:gemini-3.5-flash-lite | S4 > S1 | +14.83 [+12.33, +17.33] (n=100) | n/a | n/a | not run yet | n/a |
 

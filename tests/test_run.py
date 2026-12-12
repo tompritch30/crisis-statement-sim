@@ -10,8 +10,9 @@ from statement_sim import run as rn
 from statement_sim.__main__ import main
 from statement_sim.config import Config
 from statement_sim.leaks import SECRETS, find
-from statement_sim.personas import Persona
+from statement_sim.personas import Persona, load_personas
 from statement_sim.prompt import Failure
+from tests.conftest import ROOT
 from tests.fakes import FakeProvider, FakeSdk, ns, persona_answer
 
 Study = tuple[Config, list[Persona]]
@@ -25,6 +26,28 @@ def test_cells_cover_the_run_in_a_fixed_shuffle(study: Study) -> None:
     assert cells == rn.cells(cfg, "main", "m:x")
     assert cells != sorted(cells, key=lambda c: c.key)
     assert cells[0].key.startswith("m:x/")
+
+
+def test_a_repeat_run_asks_only_the_second_call(real_cfg: Config) -> None:
+    for provider in ("anthropic", "openai", "gemini"):
+        name = f"cross-repeat-{provider}"
+        got = rn.cells(real_cfg, name, real_cfg.runs[name].models[0])
+        assert len(got) == 4 * 100
+        assert {c.call for c in got} == {1}
+        assert {c.arm for c in got} == {"S1", "S2", "S3", "S4"}
+
+
+def test_the_per_model_runs_cover_five_models_and_fit_the_anthropic_balance(real_cfg: Config) -> None:
+    people = load_personas(ROOT / real_cfg.study.personas)
+    calls: dict[str, int] = {}
+    usd: dict[str, float] = {}
+    for name in real_cfg.analysis.per_model:
+        for model, (c, u) in rn.estimate(real_cfg, name, people).items():
+            calls[model], usd[model] = calls.get(model, 0) + c, usd.get(model, 0.0) + u
+    five = ["anthropic:claude-haiku-5-5", "openai:gpt-6-luna", "openai:gpt-6.1-terra"]
+    five += ["gemini:gemini-3.8-flash", "gemini:gemini-3.5-flash-lite"]
+    assert calls == dict.fromkeys(five, 4 * 100 + 2 * 100)  # S1-S4 again, then the two recall arms
+    assert usd["anthropic:claude-haiku-5-5"] < 0.40  # about $1.3 left on the Anthropic balance
 
 
 def test_a_run_records_every_call_and_resumes_without_new_calls(study: Study, tmp_path: Path) -> None:

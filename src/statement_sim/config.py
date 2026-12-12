@@ -79,6 +79,7 @@ class Run(_Frozen):
     arms: tuple[str, ...]
     personas: int = Field(gt=0)
     calls: int = Field(gt=0)
+    first_call: int = Field(default=0, ge=0)  # > 0 adds calls to the same cells of an earlier run
     mode: Mode
     models: tuple[str, ...]
 
@@ -111,6 +112,7 @@ class Analysis(_Frozen):
     shuffles: int = Field(gt=0)
     index: Index
     earlier: Path | None = None
+    per_model: tuple[str, ...] = ()
 
 
 class Report(_Frozen):
@@ -139,7 +141,7 @@ class Config(_Frozen):
             if run.personas > self.personas.size:
                 problems.append(f"run {name!r} asks for {run.personas} personas of {self.personas.size}")
         a = self.analysis
-        runs = [a.main, a.placebo, a.recall_run, *a.modes.values(), *a.cross_model]
+        runs = [a.main, a.placebo, a.recall_run, *a.modes.values(), *a.cross_model, *a.per_model]
         problems += [f"analysis: unknown run {r!r}" for r in runs if r not in self.runs]
         if set(a.modes) != {"none", "demographics", "full"}:
             problems.append("analysis.modes needs none, demographics and full")

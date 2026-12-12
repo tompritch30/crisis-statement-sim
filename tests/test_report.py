@@ -45,6 +45,18 @@ def test_a_synthetic_study_reports_every_section(study: tuple[Config, list[Perso
     assert twin in rules[8]
     assert abs(numbers["rule9_same_model.anthropic:claude-sonnet-5-5.mean"]) < 100 / 12  # jitter: one check step
     assert "steps of 0.13" in md  # 6 arms: 15 pairs
+    # The fake's recalling statement adds 2 options to check and action and 1 or 2 to contact (at least 25
+    # index points); its jitter moves check by one option (8.33 points), so the noise stays below 8.33.
+    assert "## Per model: noise and recall test" in md
+    five = ["anthropic:claude-haiku-5-5", "openai:gpt-6-luna", "openai:gpt-6.1-terra"]
+    for m in ["claude-cli:claude-sonnet-5-5", *five, "gemini:gemini-3.8-flash", "gemini:gemini-3.5-flash-lite"]:
+        assert numbers[f"per_model.{m}.top"] == "S4"
+        assert 0 < numbers[f"per_model.{m}.noise"] < 100 / 12
+        assert numbers[f"per_model.{m}.gap.mean"] > 25 - 100 / 12
+        assert numbers[f"per_model.{m}.gap_beyond_noise"] is True
+        assert numbers[f"per_model.{m}.recall.mean"] > 25 - 100 / 12
+        assert numbers[f"per_model.{m}.recall_within_noise"] is False
+    assert "per_model.anthropic:claude-sonnet-5-5.top" not in numbers  # not rerun: no row
     first = (cfg.study.results / "RESULTS.md").read_bytes()
     assert report.write(cfg, personas) == []
     assert (cfg.study.results / "RESULTS.md").read_bytes() == first
@@ -65,12 +77,19 @@ def test_a_skipped_rule_quotes_the_earlier_version(study: tuple[Config, list[Per
     cfg, personas = study
     earlier = tmp_path / "v2" / "results.json"
     earlier.parent.mkdir()
-    earlier.write_text(json.dumps({"rules.7": "PASS. Placebo line effect = +0.57", "rules.6": "PASS. full SD 5.82"}))
+    v2_recall = {"rule2.difference.mean": -0.16, "rule2.difference.low": -0.83, "rule2.difference.high": 0.5}
+    v2 = {"rules.7": "PASS. Placebo line effect = +0.57", "rules.6": "PASS. full SD 5.82", "noise_threshold": 2.86}
+    earlier.write_text(json.dumps({**v2, **v2_recall, "rule2.difference.n": 100}))
     study_v3 = cfg.study.model_copy(update={"results": tmp_path / "v3"})
     cfg = cfg.model_copy(update={"study": study_v3, "analysis": cfg.analysis.model_copy(update={"earlier": earlier})})
-    _run_all(cfg, personas, tmp_path / "c", skip=("placebo", "cross-claude", "cross-anthropic", "cross-api"))
+    _run_all(cfg, personas, tmp_path / "c", skip=("placebo", "recall", "cross-claude", "cross-anthropic", "cross-api"))
     assert report.write(cfg, personas) == []
     md = (cfg.study.results / "RESULTS.md").read_text()
+    numbers = json.loads((cfg.study.results / "results.json").read_text())
+    assert numbers["per_model.claude-cli:claude-sonnet-5-5.recall.mean"] == -0.16
+    assert numbers["per_model.claude-cli:claude-sonnet-5-5.recall_from"] == "v2"
+    assert numbers["per_model.claude-cli:claude-sonnet-5-5.recall_within_noise"] is True  # |-0.16| < v2's 2.86
+    assert "per_model.openai:gpt-6-luna.top" not in numbers  # no call-0 answers without cross-api: no row
     assert "- Rule 7 (placebo): not run in v3; v2: PASS. Placebo line effect = +0.57" in md
     assert "- Rule 6 (personas add spread): PASS." in md  # run in v3, so v2's line is not used
     assert "- Rule 9 (cross-model, reported only): not run yet" in md  # v2 has no rule 9
